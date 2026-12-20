@@ -1,0 +1,24 @@
+# Do not place play builds, engine recordings, model assets or saved data in this repository.
+*.zip
+*.7z
+*.exe
+*.dll
+*.glb
+*.gltf
+*.fbx
+*.blend
+*.mp3
+*.wav
+*.ogg
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.hdr
+*.bin
+*.env
+.env.*
+node_modules/
+out/
+local/
+Profiles/

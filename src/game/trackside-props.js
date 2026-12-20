@@ -1,0 +1,111 @@
+// Trackside furniture that has no surveyed source: the campervans parked in the
+// fields, the public address horns, the braking distance boards and the tyre
+// walls. Each one is a handful of triangles or a single shared texture, so the
+// whole lap costs a few extra draw calls.
+const TracksideProps=(()=>{
+ const T=THREE;
+ const GLASS=0x12171c,TRIM=0x25292c,TYRE=0x0a0b0d,CANVAS=0xb6b5ad;
+ const part=()=>({p:[],c:[]});
+ const push=(o,pts,color)=>{const c=new T.Color(color);for(const v of pts){o.p.push(v[0],v[1],v[2]);o.c.push(c.r,c.g,c.b);}};
+ const quad=(o,a,b,c,d,color)=>{push(o,[a,b,c],color);push(o,[a,c,d],color);};
+ const box=(o,cx,cy,cz,sx,sy,sz,color)=>{
+  const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z0=cz-sz/2,z1=cz+sz/2;
+  quad(o,[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],color);
+  quad(o,[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],color);
+  quad(o,[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],color);
+  quad(o,[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],color);
+  quad(o,[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],color);
+ };
+ const finish=o=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(o.p,3));g.setAttribute('color',new T.Float32BufferAttribute(o.c,3));g.computeBoundingSphere();return g;};
+ // The side silhouette of a vehicle, extruded across its width. The body is
+ // painted white so the per-instance colour can tint it; glass and rubber are
+ // dark enough to stay dark whatever the body colour is.
+ const prism=(o,profile,half)=>{
+  const shape=new T.Shape(profile.map(([z,y])=>new T.Vector2(z,y)));
+  const flat=new T.ShapeGeometry(shape),idx=flat.index.array,pa=flat.attributes.position.array;
+  for(const s of [-1,1])for(let i=0;i<idx.length;i++){const k=idx[i]*2;o.p.push(s*half,pa[k+1],pa[k]);o.c.push(1,1,1);}
+  for(let i=0;i<profile.length;i++){
+   const [z0,y0]=profile[i],[z1,y1]=profile[(i+1)%profile.length];
+   quad(o,[-half,y0,z0],[half,y0,z0],[half,y1,z1],[-half,y1,z1],0xffffff);
+  }
+  flat.dispose();
+ };
+ // A glazed panel lying on the sloped face that runs from (z0,y0) to (z1,y1).
+ const slope=(o,z0,y0,z1,y1,half,color=GLASS,off=.045)=>{
+  const dz=z1-z0,dy=y1-y0,len=Math.hypot(dz,dy)||1,nz=dy/len,ny=-dz/len;
+  quad(o,[-half,y0+ny*off,z0+nz*off],[half,y0+ny*off,z0+nz*off],[half,y1+ny*off,z1+nz*off],[-half,y1+ny*off,z1+nz*off],color);
+ };
+ const sideGlass=(o,half,z0,z1,y0,y1)=>{for(const s of [-1,1])quad(o,[s*(half+.045),y0,z0],[s*(half+.045),y0,z1],[s*(half+.045),y1,z1],[s*(half+.045),y1,z0],GLASS);};
+ const endGlass=(o,z,half,y0,y1)=>quad(o,[-half,y0,z],[half,y0,z],[half,y1,z],[-half,y1,z],GLASS);
+ const awning=(o,half,z0,z1,top,reach)=>{
+  quad(o,[half,top,z0],[half,top,z1],[half+reach,top-.42,z1],[half+reach,top-.42,z0],CANVAS);
+  for(const z of [z0+.04,z1-.04])box(o,half+reach-.03,(top-.42)/2,z,.05,top-.42,.05,TRIM);
+ };
+ const wheels=(o,width,z0,z1,r)=>{for(const z of [z0,z1])box(o,0,r,z,width+.05,r*2,r*2,TYRE);};
+
+ // 0 · panel van · 1 · alcove motorhome · 2 · caravan · 3 · high-roof camper
+ const campers=[
+  (()=>{const o=part(),h=.975;
+   prism(o,[[-2.5,.36],[2.5,.36],[2.5,1.02],[2.18,1.34],[1.62,2.04],[-2.46,2.04],[-2.5,1.9]],h);
+   sideGlass(o,h,1.42,-2.2,1.44,1.9);slope(o,2.18,1.34,1.62,2.04,h-.09);endGlass(o,-2.55,h-.2,1.2,1.86);
+   wheels(o,1.95,1.55,-1.5,.33);box(o,0,.44,2.53,1.86,.22,.1,TRIM);box(o,0,.44,-2.53,1.86,.22,.1,TRIM);
+   return finish(o);})(),
+  (()=>{const o=part(),h=1.15;
+   prism(o,[[-3.3,.42],[3.3,.42],[3.3,1.08],[2.95,1.42],[2.72,1.46],[2.24,2.18],[2.62,2.24],[2.5,2.95],[-3.28,2.95],[-3.3,2.8]],h);
+   sideGlass(o,h,-2.9,.4,1.72,2.42);sideGlass(o,h,1.5,2.2,1.5,2.02);slope(o,2.72,1.46,2.24,2.18,h-.1);endGlass(o,-3.35,h-.28,1.5,2.3);
+   wheels(o,2.3,2.1,-1.9,.36);box(o,0,.5,3.33,2.2,.24,.1,TRIM);awning(o,h,-2.6,.6,2.78,1.6);
+   return finish(o);})(),
+  (()=>{const o=part(),h=1.15;
+   prism(o,[[-3.1,.45],[2.55,.45],[3.1,.95],[3.1,1.85],[2.55,2.6],[-3.0,2.6],[-3.1,2.42]],h);
+   sideGlass(o,h,-2.6,-1.3,1.55,2.2);sideGlass(o,h,-.6,.9,1.55,2.2);endGlass(o,3.15,.85,1.0,1.8);
+   wheels(o,2.3,-.35,-.35,.35);box(o,0,.47,3.5,.1,.1,.85,TRIM);box(o,0,.3,3.85,.1,.6,.1,TRIM);
+   return finish(o);})(),
+  (()=>{const o=part(),h=1.03;
+   prism(o,[[-2.85,.38],[2.85,.38],[2.85,1.08],[2.42,1.5],[1.92,2.55],[-2.8,2.55],[-2.85,2.4]],h);
+   sideGlass(o,h,-1.9,-.6,1.62,2.18);sideGlass(o,h,.2,1.2,1.62,2.18);sideGlass(o,h,1.5,2.25,1.45,1.95);slope(o,2.42,1.5,1.92,2.55,h-.09);endGlass(o,-2.9,h-.25,1.3,2.0);
+   wheels(o,2.06,1.75,-1.7,.34);box(o,0,.46,2.88,2.0,.22,.1,TRIM);awning(o,h,-2.4,.8,2.5,1.5);
+   return finish(o);})(),
+ ];
+ const vanLength=[5.0,6.6,6.2,5.7];
+ // What the field is full of: white first, then cream and silver, with a
+ // scatter of darker coachbuilt bodies.
+ const VAN_PAINT=[[0xf4f3ee,30],[0xe9e4d6,14],[0xd8d9d6,10],[0xb9bdc0,10],[0x8d9499,6],[0x24384f,5],[0x8f2a24,4],[0xd9a521,3],[0x3f5b46,3],[0x1b1d20,3],[0xc9c1a8,4],[0x5b7f95,3]];
+ const vanPaint=r=>{let t=0;for(const v of VAN_PAINT)t+=v[1];let x=r*t;for(const v of VAN_PAINT){x-=v[1];if(x<=0)return v[0];}return VAN_PAINT[0][0];};
+
+ // A stack of four tyres, standing on the origin, for the pit lane working area.
+ const tyreStack=(()=>{const g=new T.CylinderGeometry(.34,.34,1.02,12);g.translate(0,.51,0);g.computeBoundingSphere();return g;})();
+ // A pit trolley: a low box on castors.
+ const trolley=(()=>{const g=new T.BoxGeometry(1.5,.72,.78);g.translate(0,.48,0);g.computeBoundingSphere();return g;})();
+ // One horn, mouth towards local +z, apex on the origin so it can be hung off a pole.
+ const horn=(()=>{const g=new T.ConeGeometry(.25,.6,10,1,true);g.rotateX(-Math.PI/2);g.translate(0,0,.3);g.computeBoundingSphere();return g;})();
+
+ const canvas=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;};
+ // Braking boards: white enamel with a black numeral, in the order 200/150/100/50.
+ const BOARDS=[200,150,100,50];
+ const boardTex=canvas(1024,128,g=>{
+  BOARDS.forEach((n,i)=>{
+   const x=i*256;
+   g.fillStyle='#23282b';g.fillRect(x,0,256,128);
+   g.fillStyle='#efede4';g.fillRect(x+7,7,242,114);
+   g.fillStyle='#15171a';g.font='bold 96px Arial';g.textAlign='center';g.textBaseline='middle';
+   g.fillText(String(n),x+128,68);
+  });
+ });
+ const boardUV=n=>{const i=Math.max(0,BOARDS.indexOf(n));return [i/4,0,(i+1)/4,1];};
+ // Tyre stacks, two columns to the tile: one red, one white, four tyres high.
+ const tyreTex=canvas(256,128,g=>{
+  for(let i=0;i<2;i++){
+   const x=i*128;
+   g.fillStyle='#141415';g.fillRect(x,0,128,128);
+   for(let k=0;k<4;k++){
+    const y=k*32,grd=g.createLinearGradient(0,y,0,y+30);
+    grd.addColorStop(0,'rgba(255,255,255,.22)');grd.addColorStop(.42,'rgba(255,255,255,0)');grd.addColorStop(1,'rgba(0,0,0,.40)');
+    g.fillStyle=i?'#e7e3d8':'#b9261d';g.fillRect(x+4,y+2,120,27);
+    g.fillStyle=grd;g.fillRect(x+4,y+2,120,27);
+    g.fillStyle='rgba(0,0,0,.6)';g.fillRect(x+4,y+29,120,3);
+   }
+  }
+ });
+ tyreTex.wrapS=T.RepeatWrapping;
+ return {campers,vanLength,vanPaint,horn,tyreStack,trolley,boardTex,boardUV,tyreTex,BOARDS};
+})();

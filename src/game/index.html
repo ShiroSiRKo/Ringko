@@ -1,0 +1,129 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ringko: Green Hell</title><link rel="stylesheet" href="style.css?v=gw88r4-unlock"></head>
+<body>
+<audio id="lobbyMusic" src="lobby-music.mp3" preload="auto" loop></audio>
+<div id="stage"><canvas id="view" aria-label="三维赛车场景"></canvas><div id="lens"></div></div>
+
+<div id="boot" class="load"><div class="haze"></div><div class="dial idle" id="bootDial"></div><div class="cap"><b id="bootCap" data-zh="正在启动" data-en="Starting"></b><span class="stages" id="bootStages"></span></div><div class="word">RINGKO · GREEN HELL</div></div>
+
+<div id="garage" hidden>
+ <div class="show" id="show"></div>
+ <div class="elev" id="elevStart"></div>
+ <div class="topbar"><div class="brand"><span id="brandIcon"></span><b>RINGKO</b><i></i><em>GREEN HELL</em></div><nav><span data-open="laps" data-zh="历史圈速" data-en="Lap history">历史圈速</span><span data-open="controls" data-zh="设置" data-en="Settings">设置</span><span data-open="help" data-zh="操作指南" data-en="Controls">操作指南</span><kbd class="f1">F1</kbd><span data-open="credits" data-zh="制作说明" data-en="Credits">制作说明</span><span class="lang"><b data-lang="zh">中文</b><i>/</i><b data-lang="en">EN</b></span></nav><div class="line"></div></div>
+ <div class="hero"><div class="eyebrow" id="identity"></div><h1 id="carTitle"></h1><div hidden id="driverLineup" style="font-size:15px;font-weight:600;margin-top:12px;color:#f7f3ec;text-shadow:0 1px 5px #000;max-width:570px;line-height:1.4"></div><div class="brush"></div><div class="best"><span data-zh="个人最佳" data-en="Personal best">个人最佳</span><b class="num" id="garageBest">—</b></div></div>
+ <aside class="side"><div class="stripe"></div><div class="rkghost">RK</div>
+  <h3 data-zh="选择赛车" data-en="Select car">选择赛车</h3><div id="choices"></div>
+  <h3 class="pre" data-zh="赛前设置" data-en="Pre-race">赛前设置</h3>
+  <button class="opt" id="optTrans"><span data-zh="换挡" data-en="Gearbox">换挡</span><b></b></button>
+  <button class="opt" id="optStart"><span data-zh="起步" data-en="Start">起步</span><b></b></button>
+  <button class="opt" id="optGfx"><span data-zh="画质" data-en="Graphics">画质</span><b></b></button>
+  <button class="btn primary go" id="start"><span data-zh="开始驾驶" data-en="Drive">开始驾驶</span><b>→</b></button>
+  <div class="ver" id="ver"></div>
+ </aside>
+</div>
+
+<div id="loading" class="load" hidden><div class="haze"></div><div class="motes" id="motes"></div><div class="dial idle" id="driveDial"></div><div class="cap"><b id="driveCap"></b><span class="stages" id="driveStages"></span></div><div class="word">RINGKO · GREEN HELL</div></div>
+
+<section id="hud" hidden>
+ <div class="timing"><i class="tick"></i><div class="ghost num" id="lapGhost">01</div>
+  <div class="head"><span data-zh="完成圈" data-en="Laps">完成圈</span><b class="num" id="lapsDone">00</b><em class="pill" id="lapState"><span></span></em></div>
+  <div class="clock num" id="timer">0:00.000</div>
+  <div class="bestrow"><span data-zh="本场最佳" data-en="Session best">本场最佳</span><b class="num" id="sessionBest">—</b></div>
+  <div class="sectors num" id="sectors"></div>
+ </div>
+ <div class="maps"><div class="mapbox" id="mapFullBox"><canvas id="mapFull"></canvas><small data-zh="全程" data-en="Map">全程</small></div><div class="mapbox" id="mapAheadBox"><canvas id="mapAhead"></canvas><small data-zh="前方" data-en="Ahead">前方</small></div></div>
+ <div class="cluster" id="cluster"></div>
+ <div class="notice" id="notice"><i></i><span></span></div>
+</section>
+
+<div id="settings" class="overlay" hidden><div class="scrim" data-close="settings"></div><div class="panel"><div class="tabs" id="tabs"></div><div class="content" id="pane"></div></div></div>
+
+<div id="pause" class="overlay" hidden><div class="scrim"></div><div class="pausebox"><div class="in"><div class="eyebrow" data-zh="已暂停" data-en="Paused">已暂停</div><h2 id="pauseTitle"></h2><div class="stat num" id="pauseStats"></div>
+ <button class="btn primary" id="resume"><span data-zh="继续驾驶" data-en="Resume">继续驾驶</span><b>→</b></button>
+ <button class="btn ghost" data-open="controls" data-zh="设置" data-en="Settings">设置</button>
+ <button class="btn ghost" id="recover" data-zh="扶正并回到路面" data-en="Recover to track">扶正并回到路面</button>
+ <button class="btn ghost" id="refly" data-zh="重新飞驰起步" data-en="Restart flying lap">重新飞驰起步</button>
+ <button class="btn ghost" id="repit" data-zh="重新从维修区出发" data-en="Restart from pit">重新从维修区出发</button>
+ <div class="quit" id="quit" data-zh="返回车库" data-en="Back to garage">返回车库</div></div></div></div>
+
+<div id="help" class="overlay" hidden><div class="scrim" data-close="help"></div><div class="panel doc"><div class="docin"><div class="eyebrow" data-zh="操作指南" data-en="Controls">操作指南</div><h2 data-zh="操作与圈速规则" data-en="Controls and lap rules">操作与圈速规则</h2><div id="helpBody"></div><button class="btn ghost small" data-close="help" data-zh="关闭" data-en="Close">关闭</button></div></div></div>
+<div id="credits" class="overlay" hidden><div class="scrim" data-close="credits"></div><div class="panel doc"><div class="docin"><div class="eyebrow" data-zh="制作说明" data-en="Credits">制作说明</div><h2 data-zh="赛道与车辆" data-en="Circuit and cars">赛道与车辆</h2><div id="creditsBody"></div><button class="btn ghost small" data-close="credits" data-zh="关闭" data-en="Close">关闭</button></div></div></div>
+<aside id="perfOverlay" hidden aria-label="Performance">
+ <span>FPS <b id="perfFps"></b></span><span>1% LOW <b id="perfLow"></b></span>
+ <span>CALLS <b id="perfCalls"></b></span><span>TRIS <b id="perfTriangles"></b></span><span>VRAM ≈ <b id="perfMemory"></b></span>
+</aside>
+<div id="fatal" hidden></div>
+<script defer src="three.min.js?v=039"></script>
+<script defer src="course-data.js?v=039"></script>
+<script defer src="asphalt.js?v=039"></script>
+<script defer src="tree-photos.js?v=039"></script>
+<script defer src="canopy.js?v=039"></script>
+<script defer src="landscape-aerial.js?v=039"></script>
+<script defer src="kerb-survey.js?v=039"></script>
+<script defer src="road-film.js?v=039"></script>
+<script defer src="curb-observations.js?v=039"></script>
+<script defer src="pit-approach.js?v=039"></script>
+<script defer src="kerb-calibration.js?v=039"></script>
+<script defer src="edge-survey.js?v=039"></script>
+<script defer src="gp-survey.js?v=039"></script>
+<script defer src="track-audit.js?v=039"></script>
+<script defer src="track-corrections.js?v=039"></script>
+<script defer src="gp-ground-patches.js?v=039"></script>
+<script defer src="track.js?v=039"></script>
+<script defer src="ground-mesh.js?v=039"></script>
+<script defer src="verge-map.js?v=039"></script>
+<script defer src="surface-films.js?v=039"></script>
+<script defer src="buildings.js?v=039"></script>
+<script defer src="rubber-line.js?v=039"></script>
+<script defer src="ground.js?v=039"></script>
+<script defer src="road-profile.js?v=039"></script>
+<script defer src="survey-gradient.js?v=039"></script>
+<script defer src="fences.js?v=039"></script>
+<script defer src="barriers.js?v=039"></script>
+<script defer src="physics.js?v=gw88r4"></script>
+<script defer src="team-paint.js?v=039&rowe=1"></script>
+<script defer src="cockpit.js?v=gw88r4"></script>
+<script defer src="cars.js?v=039"></script>
+<script defer src="gltf.js?v=039"></script>
+<script defer src="n24-graphics.js?v=2026detail1"></script>
+<script defer src="n24-tyres.js?v=2026a"></script>
+<script defer src="race-models.js?v=gw88r4-tyres"></script>
+<script defer src="rgbe.js?v=039"></script>
+<script defer src="daylight.js?v=039"></script>
+<script defer src="stands-data.js?v=039"></script>
+<script defer src="crowd.js?v=039&rowe=1"></script>
+<script defer src="trackside-props.js?v=039"></script>
+<script defer src="trackside-data.js?v=039"></script>
+<script defer src="verge-shrubs.js?v=039"></script>
+<script defer src="verge-plants.js?v=039"></script>
+<script defer src="decals.js?v=039"></script>
+<script defer src="skyline.js?v=039"></script>
+<script defer src="eifel-hills.js?v=039"></script>
+<script defer src="hills.js?v=039"></script>
+<script defer src="garage-bays.js?v=039"></script>
+<script defer src="shutter-scan.js?v=039"></script>
+<script defer src="gp-footprints.js?v=039"></script>
+<script defer src="architecture.js?v=039"></script>
+<script defer src="venue.js?v=039"></script>
+<script defer src="natural-light.js?v=041r2"></script>
+<script defer src="csm.js?v=039&rev=17"></script>
+<script defer src="postfx.js?v=039&rev=19"></script>
+<script defer src="visual-fx.js?v=gw88r4"></script>
+<script defer src="world.js?v=039"></script>
+<script defer src="engine-banks.js?v=039&rev=17&rowe=1"></script>
+<script defer src="vantage-bank.js?v=gw88r4"></script>
+<script defer src="engine-worklet.js?v=gw88r4"></script>
+<script defer src="tyre-recording.js?v=039"></script>
+<script defer src="contact-audio.js?v=039&rev=17"></script>
+<script defer src="audio.js?v=gw88r4"></script>
+<script defer src="app.js?v=gw88r4-unlock"></script>
+<dialog id="gw88Reward" aria-labelledby="gw88RewardTitle" aria-describedby="gw88RewardText">
+  <div class="gw88-reward-content">
+    <div class="gw88-reward-copy">
+      <h2 id="gw88RewardTitle" data-zh="四轮上草" data-en="Four Wheels on Grass">四轮上草</h2>
+      <p id="gw88RewardText" data-zh="解锁隐藏车辆！" data-en="Hidden car unlocked!">解锁隐藏车辆！</p>
+    </div>
+    <img id="gw88RewardArt" alt="草上飞决胜服">
+    <button id="gw88Confirm" type="button" class="btn primary" data-zh="确认" data-en="Confirm" autofocus>确认</button>
+  </div>
+</dialog>
+</body></html>
