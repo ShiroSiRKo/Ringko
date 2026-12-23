@@ -249,3 +249,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .lap-code-status{min-height:1.4em}
 .lap-splits summary{cursor:pointer;white-space:nowrap}
 .lap-split-values{display:grid;gap:3px;margin-top:6px;color:var(--bone);white-space:nowrap;font-size:11px}
+
+/* Lap history and share controls must remain reachable on short windows. */
+#settings #pane:has(> table.laps){min-height:0;overflow:auto;padding-bottom:24px;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:#6b8441 #181d16;touch-action:pan-x pan-y}
+#settings #pane:has(> table.laps)>.elev{display:none}
+#settings #pane:has(> table.laps)>.bignum{pointer-events:none}

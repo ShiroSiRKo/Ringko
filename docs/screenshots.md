@@ -2,34 +2,34 @@
 
 [返回首页 / Home](../README.md) · [English guide](../README.en.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest)
 
-点击任意图片查看原图。 · Select any screenshot to see it at full size.
+点击图片放大查看。 · Select a screenshot to enlarge it.
 
 ### 奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife
 
-[![奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife](screenshots/amg-track.png)](screenshots/amg-track.png)
+[![奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife](screenshots/amg-track.webp)](screenshots/amg-track.webp)
 
 ### 保时捷 #911 · 驾驶舱视角 / Porsche 911 GT3 R #911 in cockpit view
 
-[![保时捷 #911 · 驾驶舱视角 / Porsche 911 GT3 R #911 in cockpit view](screenshots/porsche-cockpit.png)](screenshots/porsche-cockpit.png)
+[![保时捷 #911 · 驾驶舱视角 / Porsche 911 GT3 R #911 in cockpit view](screenshots/porsche-cockpit.webp)](screenshots/porsche-cockpit.webp)
 
 ### 奔驰 #3 · 车库选车 / Mercedes-AMG GT3 #3 in the garage
 
-[![奔驰 #3 · 车库选车 / Mercedes-AMG GT3 #3 in the garage](screenshots/amg-garage.png)](screenshots/amg-garage.png)
+[![奔驰 #3 · 车库选车 / Mercedes-AMG GT3 #3 in the garage](screenshots/amg-garage.webp)](screenshots/amg-garage.webp)
 
 ### 宝马 #1 · ROWE 涂装特写 / BMW M4 GT3 EVO #1 in ROWE colours
 
-[![宝马 #1 · ROWE 涂装特写 / BMW M4 GT3 EVO #1 in ROWE colours](screenshots/bmw-rowe.png)](screenshots/bmw-rowe.png)
+[![宝马 #1 · ROWE 涂装特写 / BMW M4 GT3 EVO #1 in ROWE colours](screenshots/bmw-rowe.webp)](screenshots/bmw-rowe.webp)
 
 ### 九段计时与圈速码 / Sector times and lap codes
 
 | 中文 / Chinese | 英文 / English |
 | :---: | :---: |
-| [![圈速与分段比较 · 中文 / Lap history and sector comparison in Chinese](screenshots/laps-zh.png)](screenshots/laps-zh.png) | [![圈速与分段比较 · 英文 / Lap history and sector comparison in English](screenshots/laps-en.png)](screenshots/laps-en.png) |
+| [![圈速与分段比较 · 中文 / Lap history and sector comparison in Chinese](screenshots/laps-zh.webp)](screenshots/laps-zh.webp) | [![圈速与分段比较 · 英文 / Lap history and sector comparison in English](screenshots/laps-en.webp)](screenshots/laps-en.webp) |
 
 ### 画质设置 / Graphics settings
 
 | 中文 / Chinese | 英文 / English |
 | :---: | :---: |
-| [![画质设置 · 中文 / Graphics settings in Chinese](screenshots/graphics-zh.png)](screenshots/graphics-zh.png) | [![画质设置 · 英文 / Graphics settings in English](screenshots/graphics-en.png)](screenshots/graphics-en.png) |
+| [![画质设置 · 中文 / Graphics settings in Chinese](screenshots/graphics-zh.webp)](screenshots/graphics-zh.webp) | [![画质设置 · 英文 / Graphics settings in English](screenshots/graphics-en.webp)](screenshots/graphics-en.webp) |
 
 [返回首页 / Home](../README.md) · [English guide](../README.en.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest)

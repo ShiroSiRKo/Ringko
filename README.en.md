@@ -10,11 +10,20 @@ Pick a GT3 and take on the **25.378 km** lap linking the Nürburgring GP circuit
 
 ## Screenshots
 
-[![Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.png)](docs/screenshots/amg-track.png)
+[![Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.webp)](docs/screenshots/amg-track.webp)
 
-| Porsche #911 · Cockpit view | Mercedes-AMG #3 · Garage |
-| :---: | :---: |
-| [![Porsche 911 GT3 R #911 in cockpit view](docs/screenshots/porsche-cockpit.png)](docs/screenshots/porsche-cockpit.png) | [![Mercedes-AMG GT3 #3 in the garage](docs/screenshots/amg-garage.png)](docs/screenshots/amg-garage.png) |
+<table>
+<tr>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/porsche-cockpit.webp"><img width="100%" src="docs/screenshots/porsche-cockpit.webp" alt="Porsche #911 · Cockpit"></a><br>
+Porsche #911 · Cockpit
+</td>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/amg-garage.webp"><img width="100%" src="docs/screenshots/amg-garage.webp" alt="Mercedes-AMG #3 · Garage"></a><br>
+Mercedes-AMG #3 · Garage
+</td>
+</tr>
+</table>
 
 **[View all 8 screenshots →](docs/screenshots.md)**
 
@@ -32,21 +41,21 @@ The v0.41 download is about 198 MiB. Extracted files use about 292 MiB, plus spa
 | --- | --- | --- |
 | #3 | Mercedes-AMG GT3 | 6.2 L V8 |
 | #911 | Porsche 911 GT3 R | 4.2 L flat-six |
-| #1 | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.png) | 3.0 L twin-turbo inline-six |
+| #1 | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.webp) | 3.0 L twin-turbo inline-six |
 
 Each car has its own gearing, shift points and engine sound. A fourth car is hidden in the garage.
 
 ## Controls
 
-| Action | Keyboard | Standard gamepad |
+| Action | Keyboard | Gamepad |
 | --- | --- | --- |
-| Throttle / brake | W / S or ↑ / ↓ | RT / LT |
-| Steer | A / D or ← / → | Left stick |
+| Throttle / brake | W / S · ↑ / ↓ | RT / LT |
+| Steer | A / D · ← / → | Left stick |
 | Shift up / down | E / Q | RB / LB |
-| Toggle gearbox mode | M | D-pad up |
-| Cycle cameras | V | Y |
-| Rewind | Hold R | Hold X |
-| Pause | Esc or P | Menu |
+| Gearbox | M | D-pad up |
+| Camera | V | Y |
+| Rewind (hold) | R | X |
+| Pause | Esc / P | Menu |
 
 Press **F1** for controls or **F3** for performance data. You can rebind keyboard controls in Settings.
 
