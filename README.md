@@ -12,11 +12,20 @@ Pick a GT3 and head out of the pits, or take a flying start. Chase your personal
 
 ## 实机截图 · Screenshots
 
-[![奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.png)](docs/screenshots/amg-track.png)
+[![奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.webp)](docs/screenshots/amg-track.webp)
 
-| 保时捷 #911 · Cockpit view | 奔驰 #3 · Garage |
-| :---: | :---: |
-| [![保时捷 #911 · 驾驶舱视角 / Porsche 911 GT3 R #911 in cockpit view](docs/screenshots/porsche-cockpit.png)](docs/screenshots/porsche-cockpit.png) | [![奔驰 #3 · 车库选车 / Mercedes-AMG GT3 #3 in the garage](docs/screenshots/amg-garage.png)](docs/screenshots/amg-garage.png) |
+<table>
+<tr>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/porsche-cockpit.webp"><img width="100%" src="docs/screenshots/porsche-cockpit.webp" alt="Porsche #911 · Cockpit"></a><br>
+保时捷 #911 · 驾驶舱<br>Porsche #911 · Cockpit
+</td>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/amg-garage.webp"><img width="100%" src="docs/screenshots/amg-garage.webp" alt="Mercedes-AMG #3 · Garage"></a><br>
+奔驰 #3 · 车库<br>Mercedes-AMG #3 · Garage
+</td>
+</tr>
+</table>
 
 **[查看全部 8 张实机截图 · View all 8 screenshots →](docs/screenshots.md)**
 
@@ -42,7 +51,7 @@ On the map above, the orange square marks the start/finish line. Eight green tim
 | --- | --- | --- |
 | **#3** | Mercedes-AMG GT3 | 6.2 L V8 |
 | **#911** | Porsche 911 GT3 R | 4.2 L 水平对置六缸 / Flat-six |
-| **#1** | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.png) | 3.0 L 双涡轮增压直列六缸 / Twin-turbo inline-six |
+| **#1** | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.webp) | 3.0 L 双涡轮增压直列六缸 / Twin-turbo inline-six |
 
 三辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。车库里还有一辆隐藏赛车。
 
@@ -54,15 +63,15 @@ Each car has its own gearing, shift points and engine sound. Press **V** to swit
 
 If all four wheels touch grass or gravel at once, or you use rewind or recovery, your current lap becomes a **practice lap**. Finish it to see your time and all nine splits, or share it with friends. Only your own valid laps count toward your personal best.
 
-| 操作 / Action | 默认键盘 / Keyboard | 标准手柄 / Gamepad |
+| 操作 / Action | 键盘 / Keyboard | 手柄 / Gamepad |
 | --- | --- | --- |
-| 油门与制动 / Throttle & brake | W / S 或 ↑ / ↓ <br> W / S or ↑ / ↓ | RT / LT |
-| 转向 / Steer | A / D 或 ← / → <br> A / D or ← / → | 左摇杆 / Left stick |
-| 升挡与降挡 / Shift up & down | E / Q | RB / LB |
-| 自动与手动切换 / Toggle gearbox mode | M | 十字键上 / D-pad up |
-| 切换视角 / Cycle cameras | V | Y |
-| 回溯（按住）/ Rewind (hold) | R | X |
-| 暂停 / Pause | Esc / P | Menu |
+| 油门与制动 · Throttle / brake | W / S · ↑ / ↓ | RT / LT |
+| 转向 · Steer | A / D · ← / → | 左摇杆 / Left stick |
+| 升降挡 · Shift up / down | E / Q | RB / LB |
+| 切换变速箱 · Gearbox | M | 十字键上 / D-pad up |
+| 切换视角 · Camera | V | Y |
+| 回溯（按住） · Rewind (hold) | R | X |
+| 暂停 · Pause | Esc / P | Menu |
 
 **F1** 打开操作指南，**F3** 显示性能信息。键盘按键可在设置中修改。手柄按键以标准映射为例。
 
