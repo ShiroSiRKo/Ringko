@@ -8,6 +8,16 @@
 
 Pick a GT3 and take on the **25.378 km** lap linking the Nürburgring GP circuit and the Nordschleife. If a friend beats you by two seconds, trade lap codes, put their time on your HUD and find out which of the nine sectors made the difference.
 
+## Screenshots
+
+[![Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.png)](docs/screenshots/amg-track.png)
+
+| Porsche #911 · Cockpit view | Mercedes-AMG #3 · Garage |
+| :---: | :---: |
+| [![Porsche 911 GT3 R #911 in cockpit view](docs/screenshots/porsche-cockpit.png)](docs/screenshots/porsche-cockpit.png) | [![Mercedes-AMG GT3 #3 in the garage](docs/screenshots/amg-garage.png)](docs/screenshots/amg-garage.png) |
+
+**[View all 8 screenshots →](docs/screenshots.md)**
+
 ## Your first lap
 
 1. Open the [latest release](https://github.com/ShiroSiRKo/Ringko/releases/latest). Under **Assets**, choose the ZIP with `Windows-x64` in its name. The automatic source archives lack the game assets.
@@ -22,7 +32,7 @@ The v0.41 download is about 198 MiB. Extracted files use about 292 MiB, plus spa
 | --- | --- | --- |
 | #3 | Mercedes-AMG GT3 | 6.2 L V8 |
 | #911 | Porsche 911 GT3 R | 4.2 L flat-six |
-| #1 | BMW M4 GT3 EVO | 3.0 L twin-turbo inline-six |
+| #1 | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.png) | 3.0 L twin-turbo inline-six |
 
 Each car has its own gearing, shift points and engine sound. A fourth car is hidden in the garage.
 

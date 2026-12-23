@@ -10,6 +10,16 @@
 
 Pick a GT3 and head out of the pits, or take a flying start. Chase your personal best over **25.378 km** from the Nürburgring GP circuit to the Nordschleife. A friend beat you by two seconds? Trade lap codes and put their time on your HUD to see which of the nine sectors made the difference.
 
+## 实机截图 · Screenshots
+
+[![奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.png)](docs/screenshots/amg-track.png)
+
+| 保时捷 #911 · Cockpit view | 奔驰 #3 · Garage |
+| :---: | :---: |
+| [![保时捷 #911 · 驾驶舱视角 / Porsche 911 GT3 R #911 in cockpit view](docs/screenshots/porsche-cockpit.png)](docs/screenshots/porsche-cockpit.png) | [![奔驰 #3 · 车库选车 / Mercedes-AMG GT3 #3 in the garage](docs/screenshots/amg-garage.png)](docs/screenshots/amg-garage.png) |
+
+**[查看全部 8 张实机截图 · View all 8 screenshots →](docs/screenshots.md)**
+
 ## 第一次出发 · Your first lap
 
 1. 打开 **[最新版本](https://github.com/ShiroSiRKo/Ringko/releases/latest)**，展开 **Assets**，下载文件名含 `Windows-x64` 的 ZIP。GitHub 的 `Source code` 压缩包和绿色 **Code** 菜单里的 ZIP 都不能直接游玩。<br>Open the [latest release](https://github.com/ShiroSiRKo/Ringko/releases/latest). Under **Assets**, choose the ZIP with `Windows-x64` in its name. The `Source code` archives and the ZIP under **Code** lack the game assets.
@@ -32,7 +42,7 @@ On the map above, the orange square marks the start/finish line. Eight green tim
 | --- | --- | --- |
 | **#3** | Mercedes-AMG GT3 | 6.2 L V8 |
 | **#911** | Porsche 911 GT3 R | 4.2 L 水平对置六缸 / Flat-six |
-| **#1** | BMW M4 GT3 EVO | 3.0 L 双涡轮增压直列六缸 / Twin-turbo inline-six |
+| **#1** | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.png) | 3.0 L 双涡轮增压直列六缸 / Twin-turbo inline-six |
 
 三辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。车库里还有一辆隐藏赛车。
 
