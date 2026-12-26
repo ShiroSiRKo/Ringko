@@ -1,12 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id),fmt=t=>{if(!t||!Number.isFinite(t))return '—';const ms=Math.round(t*1000);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
 const signed=d=>(d<0?'−':'+')+Math.abs(d).toFixed(3);
-const PREF='ringko.',VERSION='0.41';
+const PREF='ringko.',VERSION='0.49',RULE='p49';
 // Settings keep their old storage prefix as a fallback, so nothing is lost by the rename.
 function getPref(k,def){try{const v=localStorage.getItem(PREF+k);if(v!==null)return JSON.parse(v)??def}catch{}try{const v=localStorage.getItem('eifel24.2.'+k);return v===null?def:(JSON.parse(v)??def)}catch{return def}}
 function save(k,v){try{localStorage.setItem(PREF+k,JSON.stringify(v))}catch{}}
 function el(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){if(k==='class')e.className=attrs[k];else if(k==='text')e.textContent=attrs[k];else if(k==='style')e.style.cssText=attrs[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k])}for(const c of kids.flat())if(c!=null)e.append(c);return e}
 
+const Driver=createDriver();
 /* ---------- language ---------- */
 let lang=getPref('lang','zh')==='en'?'en':'zh';
 const L=(zh,en)=>lang==='en'?en:zh;
@@ -85,7 +86,7 @@ const carVisible=no=>no!==GW88||gw88Unlock==='unlocked';
 const visibleLaps=()=>laps.concat(importedLaps).filter(l=>carVisible(l.car));
 const savedCar=clamp(Math.trunc(Number(getPref('car',0))||0),0,CARS.length-1);
 let selected=savedCar===gw88Index&&!carVisible(GW88)?0:savedCar,phase='boot',a,world,renderer,postFX,visualFX,showroom,camera,showCar,raceCar,inside,wheel,camMode=clamp(getPref('camera',0),0,3);
-let auto=getPref('auto',true),startMode=getPref('start-mode','flying'),clockPrev=0,acc=0,history=[],histFrames=0,rewinding=false,toast='',toastEnd=0,lastHud=0,lastPad=[],focusedCamera=false,garageTime=0,aheadShift=0;
+let auto=getPref('auto',true),startMode=getPref('start-mode','flying')==='pit'?'pit':'flying',clockPrev=0,acc=0,history=[],histFrames=0,rewinding=false,toast='',toastEnd=0,lastHud=0,lastPad=[],focusedCamera=false,garageTime=0,aheadShift=0;
 let orbitYaw=0.5,orbitPitch=0,orbitZoom=1.125,orbitDrag=null,orbitIdle=99,listening=null;
 let perfVisible=false,perfLastUpdate=0,perfMemoryUpdate=0,perfLastFrame=0,perfFrameIndex=0,perfFrameCount=0,perfFrames=new Float32Array(360),perfMemoryBytes=0;
 const keys=new Set(),audioFX=new RaceAudio();audioFX.level=clamp(getPref('volume',.45),0,1);
@@ -127,11 +128,15 @@ function updatePerformance(now,force=false){
  if(now-perfMemoryUpdate>1800||!perfMemoryBytes){perfMemoryBytes=estimateSceneMemory();perfMemoryUpdate=now;}
  const r=renderer?.info?.render||{};$('perfFps').textContent=avg?(1000/avg).toFixed(0):'—';$('perfLow').textContent=low?low.toFixed(0):'—';
  $('perfCalls').textContent=String(r.calls||0);$('perfTriangles').textContent=(r.triangles||0).toLocaleString();
+ const tyres=a?.patchAngles;
+ $('perfDrive').textContent='v'+VERSION+(tyres?' · '+L('前 / 后侧偏 ','F / R slip ')+
+    [0,1].map(i=>(Math.abs(tyres[i]+tyres[i+2])*90/Math.PI).toFixed(1)+'°').join(' / ')+
+    ' · TC '+Math.round(100*a.tcCut)+'%':'');
  $('perfMemory').textContent=(perfMemoryBytes/1048576).toFixed(0)+' MiB';
 }
 
 /* ---------- lap history, personal best, session best ---------- */
-const LAPS_KEY='ringko.laps.v1',LAP_CAP=500;
+const LAPS_KEY='ringko.laps.'+RULE,LAP_CAP=500;
 let laps=(()=>{try{const v=JSON.parse(localStorage.getItem(LAPS_KEY));if(Array.isArray(v))return v.filter(x=>x&&Number.isFinite(x.time)&&Array.isArray(x.splits))}catch{}return []})();
 const saveLaps=()=>{try{localStorage.setItem(LAPS_KEY,JSON.stringify(laps))}catch{}};
 function sectorTime(splits,i,finish){
@@ -147,16 +152,16 @@ function sectorIndicator(time,reference,rangeBest){
   const best=Math.min(reference,rangeBest??reference);
   return {cls:best-time>=.0005?'p':'g',text:signed(delta)};
 }
-// n24r1 remains compatible with the Toy build; n24r2 adds a practice status and reason.
-const LAP_CODE_N=9,LAP_CODE_LIMIT=120,LAP_IMPORT_KEY='ringko.imported-laps.v1';
-const LAP_CODE_REASONS={p:'practice',o:'off',w:'rewind',r:'recover'};
+// Valid and practice codes are scoped to the handling revision.
+const LAP_CODE_N=9,LAP_CODE_LIMIT=120,LAP_IMPORT_KEY='ringko.imported-laps.'+RULE;
+const LAP_CODE_REASONS={p:'practice',o:'off',i:'pit',w:'rewind',r:'recover'};
 const codeCar=no=>CARS.some(c=>c.no===no);
 function validCodeGates(gates){
   return Course.gates.length+1===LAP_CODE_N&&gates.length===LAP_CODE_N&&gates.at(-1)>=240000&&gates.at(-1)<=16777216&&
     gates.every((t,i)=>Number.isInteger(t)&&t>(gates[i-1]??0));
 }
 function formatLapCode(car,gates,valid,reason){
-  const prefix=valid?['n24r1',car]:['n24r2',car,Object.keys(LAP_CODE_REASONS).find(k=>LAP_CODE_REASONS[k]===reason)||'p'];
+  const prefix=valid?['n24'+RULE+'v',car]:['n24'+RULE+'p',car,Object.keys(LAP_CODE_REASONS).find(k=>LAP_CODE_REASONS[k]===reason)||'p'];
   return [...prefix,...gates.map(t=>t.toString(36))].join('.');
 }
 function encodeLapCode(lap){
@@ -169,9 +174,9 @@ function encodeLapCode(lap){
 }
 function parseLapCode(raw){
   if(typeof raw!=='string'||raw.length>LAP_CODE_LIMIT)return null;
-  const parts=raw.trim().toLowerCase().split('.'),[rule,car,status]=parts,valid=rule==='n24r1';
+  const parts=raw.trim().toLowerCase().split('.'),[rule,car,status]=parts,valid=rule==='n24'+RULE+'v';
   const start=valid?2:3;
-  if((!valid&&(rule!=='n24r2'||!Object.hasOwn(LAP_CODE_REASONS,status)))||!codeCar(car)||parts.length!==LAP_CODE_N+start||
+  if((!valid&&(rule!=='n24'+RULE+'p'||!Object.hasOwn(LAP_CODE_REASONS,status)))||!codeCar(car)||parts.length!==LAP_CODE_N+start||
      parts.slice(start).some(t=>!/^[0-9a-z]{1,5}$/.test(t)))return null;
   const gates=parts.slice(start).map(t=>parseInt(t,36));
   if(!validCodeGates(gates))return null;
@@ -207,11 +212,11 @@ function removeLap(lap){
   repairComparison();return true;
 }
 function lapType(lap){
-  return lap.valid?L('有效圈','Valid lap'):lap.reason==='rewind'?L('练习圈 · 回溯','Practice lap · rewound'):
+  return lap.valid?L('有效圈','Valid lap'):lap.reason==='pit'?L('进站圈','In lap'):lap.reason==='rewind'?L('练习圈 · 回溯','Practice lap · rewound'):
     lap.reason==='recover'?L('练习圈 · 扶正','Practice lap · recovered'):lap.reason==='off'?L('练习圈 · 四轮出界','Practice lap · four wheels off'):L('练习圈','Practice lap');
 }
-let compareLapId=getPref('compare-lap','auto');
-const persistedScope=getPref('sector-reference-laps',[]);
+let compareLapId=getPref('compare-lap-'+RULE,'auto');
+const persistedScope=getPref('sector-reference-laps-'+RULE,[]);
 const sectorScope=new Set(Array.isArray(persistedScope)?persistedScope.filter(id=>typeof id==='string'):[]);
 let pickedReference=null,manualReference=null,scopedBest=[];
 function ensureLapId(l){
@@ -243,40 +248,36 @@ function repairComparison(){
   const savedReference=all.find(lap=>lap.id===compareLapId);
   manualReference=savedReference&&carVisible(savedReference.car)?savedReference:null;
   if(!savedReference&&compareLapId!=='auto'){
-    compareLapId='auto';save('compare-lap',compareLapId);
+    compareLapId='auto';save('compare-lap-'+RULE,compareLapId);
   }
   const added=manualReference&&!sectorScope.has(manualReference.id);
   if(added)sectorScope.add(manualReference.id);
-  if(added||sectorScope.size!==before)save('sector-reference-laps',[...sectorScope]);
+  if(added||sectorScope.size!==before)save('sector-reference-laps-'+RULE,[...sectorScope]);
   updateSectorScope();
 }
 function setCompareLapId(id){
   compareLapId=id||'auto';
-  save('compare-lap',compareLapId);
+  save('compare-lap-'+RULE,compareLapId);
   repairComparison();
 }
 function setSectorScope(id,checked){
   if(checked)sectorScope.add(id);
   else if(id!==manualReference?.id)sectorScope.delete(id);
-  save('sector-reference-laps',[...sectorScope]);
+  save('sector-reference-laps-'+RULE,[...sectorScope]);
   updateSectorScope();
 }
 function referenceIsHistorical(){return !!(manualReference||pickedReference)}
 function bestOf(no){let b=null;for(const l of laps)if(l.car===no&&l.valid&&(!b||l.time<b.time))b=l;return b}
-// Old builds stored only the best lap per car; move those into the history once.
-(function migrate(){const old=getPref('best-v17',{}),splits=getPref('splits-v17',{});let changed=false;
-  for(const no in old){if(Number.isFinite(old[no])&&!laps.some(l=>l.car===no&&l.valid&&Math.abs(l.time-old[no])<.0005)){laps.push({car:no,time:old[no],splits:(splits[no]||[]).slice(0,9),valid:true,reason:'',at:0});changed=true}}
-  if(changed)saveLaps()})();
 hydrateLapIds();repairComparison();
 let session={best:null,sectors:[]},lastCompleted=null;
 const sessionReset=()=>{session={best:null,sectors:[]};lastCompleted=null};
 function recordLap(res){
-  const c=CARS[selected],entry={car:c.no,time:res.time,splits:res.splits.slice(0,9),valid:res.valid,reason:res.reason||'',at:Date.now()};
+  const c=CARS[selected],entry={car:c.no,time:res.time,splits:res.splits.slice(0,9),speeds:res.speeds?.map(v=>Math.round(v)),valid:res.valid,reason:res.reason||'',at:Date.now()};
   lastCompleted={lap:res.lap,entry};
   ensureLapId(entry);const pb=bestOf(c.no);laps.push(entry);if(laps.length>LAP_CAP)laps.splice(0,laps.length-LAP_CAP);saveLaps();repairComparison();
   if(res.valid){if(!session.best||res.time<session.best.time)session.best=entry;for(let i=0;i<9;i++){const t=sectorTime(entry.splits,i);if(t!==undefined&&(session.sectors[i]===undefined||t<session.sectors[i]))session.sectors[i]=t}}
   if(res.valid&&(!pb||res.time<pb.time))notify(L('个人最佳   ','Personal best   ')+fmt(res.time),6);
-  else notify((res.valid?L('完成圈   ','Lap   '):L('练习圈   ','Practice lap   '))+fmt(res.time),5);
+  else notify((res.valid?L('完成圈   ','Lap   '):res.reason==='pit'?L('进站圈   ','In lap   '):L('练习圈   ','Practice lap   '))+fmt(res.time),5);
 }
 
 /* ---------- maps ---------- */
@@ -295,7 +296,7 @@ function drawFull(car){
     const route=()=>{c.beginPath();mappts.forEach((p,i)=>{const q=mapPos(p,w,h);if(i)c.lineTo(...q);else c.moveTo(...q)});c.closePath()};
     route();c.lineWidth=5;c.strokeStyle='rgba(6,8,9,.6)';c.stroke();c.lineWidth=1.8;c.strokeStyle='rgba(236,230,218,.92)';c.stroke();
     c.fillStyle='#C9A063';for(const g of Course.gates){const q=mapPos(roadPts[Math.round(g/R_STEP)%R_N],w,h);c.beginPath();c.arc(q[0],q[1],1.7,0,7);c.fill()}
-    const st=mapPos(roadPts[0],w,h);c.fillStyle='#E2432E';c.fillRect(st[0]-3,st[1]-3,6,6)}
+    const st=mapPos(Course.road.at(Course.finish),w,h);c.fillStyle='#E2432E';c.fillRect(st[0]-3,st[1]-3,6,6)}
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fullLayer,0,0);ctx.restore();
   if(car){const q=mapPos((car.inPit?Course.pit:Course.road).at(car.s),w,h);carMarker(ctx,q[0],q[1],car.yaw,.9)}
 }
@@ -304,7 +305,9 @@ const yawAt=i=>{const a=roadPts[(i+3+R_N)%R_N],b=roadPts[(i-3+R_N)%R_N];return M
 const rawK=roadPts.map((_,i)=>{let d=yawAt(i+4)-yawAt(i-4);d=Math.atan2(Math.sin(d),Math.cos(d));return Math.abs(d)/(8*R_STEP)});
 const K=rawK.map((_,i)=>{let s=0;for(let j=-6;j<=6;j++)s+=rawK[(i+j+R_N)%R_N];return s/13});
 function drawAhead(car,shift){
-  const ctx=ctx2d(mapAhead),w=150,h=176,i0=Math.round(car.s/R_STEP)%R_N,c=roadPts[i0],yaw=yawAt(i0),hx=Math.sin(yaw),hz=Math.cos(yaw);
+  const lane=car.inPit?Course.pit.at(car.s):null;
+  const st=lane?Course.pitRoad[Math.round(car.s/Course.pit.step)].s:car.s;
+  const ctx=ctx2d(mapAhead),w=150,h=176,i0=Math.round(st/R_STEP)%R_N,c=lane||roadPts[i0],yaw=lane?lane.yaw:yawAt(i0),hx=Math.sin(yaw),hz=Math.cos(yaw);
   ctx.clearRect(0,0,w,h);ctx.lineJoin='round';ctx.lineCap='round';
   const k=.37,carX=w/2,carY=h-30+shift;
   const proj=i=>{const p=roadPts[(i+R_N)%R_N],dx=p.x-c.x,dz=p.z-c.z;return [carX+(dx*hz-dz*hx)*k,carY-(dx*hx+dz*hz)*k]};
@@ -316,7 +319,16 @@ function drawAhead(car,shift){
     ctx.globalAlpha=clamp(1-(f-230)/260,.22,1);
     ctx.strokeStyle=pass?rgb(sev<.5?mixc(BONE,DUST,sev*2):mixc(DUST,KERB,(sev-.5)*2)):'#000';ctx.lineWidth=pass?1.6:7.5;ctx.beginPath();ctx.moveTo(p0[0],p0[1]);ctx.lineTo(p1[0],p1[1]);ctx.stroke();
   }
-  ctx.globalAlpha=1;carMarker(ctx,carX,carY,0,1.05);
+  ctx.globalAlpha=1;
+  if(lane){
+    ctx.beginPath();ctx.strokeStyle='#EDB451';ctx.lineWidth=2.2;
+    for(let j=car.s-25;j<Math.min(car.s+450,Course.pit.L+4);j+=4){
+      const q=Course.pit.at(j),dx=q.x-c.x,dz=q.z-c.z;
+      ctx.lineTo(carX+(dx*hz-dz*hx)*k,carY-(dx*hx+dz*hz)*k);
+    }
+    ctx.stroke();
+  }
+  carMarker(ctx,carX,carY,0,1.05);
 }
 
 /* ---------- start screen ---------- */
@@ -357,17 +369,18 @@ function hydrateChoice(){
 }
 function disposeCar(car){car.userData.visualFxCleanup?.();car.userData.releaseVideo?.();if(car.userData.imported){for(const m of car.userData.instanceMaterials)m.dispose();return}car.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();if(o.material.map){o.material.map.dispose();o.material.dispose()}else if(o.material.userData.unique)o.material.dispose()})}
 let exposureStep=clamp(Math.round(Number(getPref('track-EV',0))||0),-6,6);
-let rearVideo=getPref('rear-video',true);
+let rearVideo=getPref('rear-video',true),glassEnabled=getPref('cabin-film',true)!==false;
+let localReflections=getPref('local-reflection',true)!==false;
 function size(){
   if(!renderer)return;const rect=$('stage').getBoundingClientRect();
   SurfaceFilms.quality(gfxSettings.textureDetail);
   if(world){world.setShadowQuality?.(gfxSettings.shadowResolution);world.vegetation.setDistanceScale?.(gfxSettings.vegetationDistance/100);world.farForest.forEach(m=>m.visible=gfxSettings.vegetationDistance>=90)}
   renderer.shadowMap.enabled=gfxSettings.shadowResolution>0;const driving=phase==='run'||phase==='pause'||phase==='loading';
   renderer.toneMapping=driving?THREE.CustomToneMapping:THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=driving?.805*Math.pow(2,exposureStep/10):.94;renderer.setPixelRatio(Math.min(2,(window.devicePixelRatio||1)*gfxSettings.renderScale/100));renderer.setSize(Math.max(1,rect.width),Math.max(1,rect.height),false);postFX?.setSize(driving?gfxSettings:null);camera.aspect=rect.width/Math.max(1,rect.height);
+  renderer.toneMappingExposure=driving?.884*Math.pow(2,exposureStep/10):.94;renderer.setPixelRatio(Math.min(2,(window.devicePixelRatio||1)*gfxSettings.renderScale/100));renderer.setSize(Math.max(1,rect.width),Math.max(1,rect.height),false);postFX?.setSize(driving?gfxSettings:null);camera.aspect=rect.width/Math.max(1,rect.height);
   const ui=clamp(Math.min(innerWidth/1600,innerHeight/900),.5,1.35)*(clamp(Number(getPref('ui-scale',100))||100,80,120)/100);document.documentElement.style.setProperty('--ui',ui.toFixed(3));
   if(world&&driving){
-    const gain=Math.pow(2,exposureStep/10);
+    const gain=postFX?.enabled&&!postFX.failed&&(gfxSettings.fxaa||gfxSettings.bloom||gfxSettings.ssao||glassEnabled&&camMode===1)?1:Math.pow(2,exposureStep/10);
     world.sky.material.uniforms.skyGain.value=gain;
     world.scene.fog.color.set(0xafc2d4).multiplyScalar(Math.sqrt(gain));
   }
@@ -376,7 +389,7 @@ function size(){
   camera.updateProjectionMatrix();
 }
 function makeInterior(){const g=new THREE.Group();g.userData.paint=fitCockpit(g,selected);return g}
-function resetState(mode='pit'){a=mode==='flying'?flyingCar(CARS[selected]):spawnCar();previousPose=null;history=[];histFrames=0;rewinding=false;focusedCamera=false;acc=0;keys.clear();resetHudRpm()}
+function resetState(mode='pit'){visualFX?.marks.clear();a=mode==='flying'?flyingCar(CARS[selected]):spawnCar();previousPose=null;history=[];histFrames=0;rewinding=false;focusedCamera=false;acc=0;keys.clear();resetHudRpm()}
 const paint=()=>new Promise(r=>{let done=false;const f=()=>{if(!done){done=true;r()}};requestAnimationFrame(()=>setTimeout(f,0));setTimeout(f,80)});
 const STAGES=[()=>L('天空与场景','Sky & scene'),()=>L('护栏与看台','Barriers & stands'),()=>L('维修区与路面','Pit lane & road'),()=>L('地形与植被','Terrain & vegetation'),()=>L('建筑与标识','Buildings & signs'),()=>L('车辆','Cars'),()=>L('声音','Audio'),()=>L('就绪','Ready')];
 const STAGE_AT=[0,1,1,2,3,4],STAGE_P=[.03,.15,.3,.45,.72,.88];
@@ -402,14 +415,14 @@ async function start(){
 function fillPause(){
   $('pauseTitle').textContent=a.inPit?L('维修区','Pit lane'):a.lap?L('计时圈 ','Timed lap ')+String(a.lap).padStart(2,'0'):a.armed?L('飞驰准备','Flying start'):L('出站圈','Out lap');
   const ref=comparisonLap();
-  $('pauseStats').textContent=speedometer(Math.hypot(a.u,a.v))+' KM/H   ·   '+(a.lap?(a.invalid||a.rewound||a.recovered?L('练习圈','Practice'):L('有效圈','Valid')):L('未计时','Not timed'))+(ref?'   ·   '+(referenceIsHistorical()?L('比较圈 ','Reference '):L('本场最佳 ','Session best '))+fmt(ref.time):'');
+  $('pauseStats').textContent='v'+VERSION+'   ·   '+speedometer(Math.hypot(a.u,a.v))+' KM/H   ·   '+(a.lap?(a.inPit?L('进站圈','In lap'):a.invalid||a.rewound||a.recovered?L('练习圈','Practice'):L('有效圈','Valid')):L('未计时','Not timed'))+(ref?'   ·   '+(referenceIsHistorical()?L('比较圈 ','Reference '):L('本场最佳 ','Session best '))+fmt(ref.time):'');
 }
-function pauseGame(){if(phase!=='run')return;phase='pause';keys.clear();acc=0;lobbyMusic.stop();audioFX.quiet(true);fillPause();openOverlay('pause')}
+function pauseGame(){Driver.stop();if(phase!=='run')return;phase='pause';keys.clear();acc=0;lobbyMusic.stop();audioFX.quiet(true);fillPause();openOverlay('pause')}
 function resume(){if(phase!=='pause')return;closeOverlay('pause');phase='run';keys.clear();previousPose=null;acc=0;clockPrev=performance.now();audioFX.quiet(false)}
 function back(){closeOverlay('pause');phase='garage';sessionReset();$('garage').hidden=false;$('hud').hidden=true;document.body.classList.remove('racing');audioFX.quiet(true);lobbyMusic.restart();hydrateChoice();size();applyLook();showGw88Reward()}
-function cycleCamera(){camMode=(camMode+1)%4;save('camera',camMode);focusedCamera=false;applyLook();notify(L(camNames[camMode][0],camNames[camMode][1])+L('视角',' view'),1.2)}
-function changeMode(){auto=!auto;save('auto',auto);renderOpts();notify(auto?L('自动换挡','Automatic gearbox'):L('手动序列换挡','Manual gearbox'))}
-function recover(){const p=(a.inPit?Course.pit:Course.road).at(a.s);Object.assign(a,{d:0,u:0,v:0,r:0,steer:0,yaw:p.yaw,gear:1,omegaF:0,omegaR:0,tcCut:0,absF:0,absR:0,bcCut:0,recovered:!!a.lap,ax:0,ay:0,roll:0,pitch:0,heave:0,rollRate:0,pitchRate:0,heaveRate:0,ride:[0,0,0,0],rideRate:[0,0,0,0]});history=[];previousPose=null;focusedCamera=false;resume();notify(L('车辆已扶正 · 当前圈为练习圈','Car recovered · this lap is a practice lap'))}
+function cycleCamera(){camMode=(camMode+1)%4;if(!gfxSettings.ssao)size();save('camera',camMode);focusedCamera=false;applyLook();notify(L(camNames[camMode][0],camNames[camMode][1])+L('视角',' view'),1.2)}
+function changeMode(){if(a)a.manualHold=0;auto=!auto;save('auto',auto);renderOpts();notify(auto?L('自动换挡','Automatic gearbox'):L('手动序列换挡','Manual gearbox'))}
+function recover(){visualFX?.marks.clear();const p=(a.inPit?Course.pit:Course.road).at(a.s);Object.assign(a,{d:0,u:0,v:0,r:0,steer:0,rackRate:0,railRub:0,floorRub:0,floorLoaded:false,bottomTimer:0,hit:0,yaw:p.yaw,gear:1,omegaF:0,omegaR:0,tcCut:0,absF:0,absR:0,bcCut:0,recovered:!!a.lap,shift:0,wheelOmega:null,patchAngles:null,transferAx:0,releases:null,throttle:0,manualHold:0,ax:0,ay:0,roll:0,pitch:0,heave:0,rollRate:0,pitchRate:0,heaveRate:0,ride:[0,0,0,0],rideRate:[0,0,0,0]});history=[];previousPose=null;focusedCamera=false;resume();notify(L('车辆已扶正 · 当前圈为练习圈','Car recovered · this lap is a practice lap'))}
 
 /* ---------- hidden car reward ---------- */
 function saveGw88Unlock(state){gw88Unlock=state;save(GW88_UNLOCK,state)}
@@ -470,6 +483,7 @@ function renderPane(){
   const ev=el('div',{class:'elev'});ev.innerHTML=elevSVG(860,130,'#0B0D0C',.6,'#ECE6DA',.2);pane.append(ev);
 }
 function paneControls(p){
+  Driver.options(p,false);
   p.append(el('p',{class:'desc',text:L('点击键位后按下新键，Esc 取消；右键清空该键位。','Click a key, then press the new key. Esc cancels; right-click clears the slot.')}));
   const tb=el('table',{class:'bind'},el('tr',null,el('th',{text:L('操作','Action')}),el('th',{text:L('键盘','Keyboard')}),el('th',{text:L('手柄','Gamepad')})));
   for(const [id,names,pad] of ACTIONS){
@@ -485,6 +499,7 @@ const ASSISTS=[['esc',['车身稳定与转向辅助','Stability & steering assis
 for(const [key,,min,max] of ASSISTS){const raw=Number(getPref(key,assist[key]));assist[key]=Number.isFinite(raw)?clamp(Math.round(raw),min,max):assist[key]}
 {const raw=Number(getPref('bias',assist.bias));assist.bias=Number.isFinite(raw)?clamp(Math.round(raw),48,66):assist.bias}
 function paneAssists(p){
+  p.append(el('p',{class:'desc',text:L('v'+VERSION+' · 转角由输入和车速决定。稳定辅助限制横摆，TC 控制后轮空转。3 级更稳，1 级允许更多滑动。高速大幅变向可能失控。','v'+VERSION+' · Steering follows input and speed. Stability limits yaw and TC limits wheelspin. Use 3 for more support or 1 for more slip. Hard reversals at speed can cause a spin.')}));
   for(const [key,names,min,max] of ASSISTS)p.append(setrow(L(names[0],names[1]),seg(Array.from({length:max-min+1},(_,i)=>[min+i,min+i===0?L('关闭','Off'):L(min+i+' 级','Level '+min+i)]),assist[key],v=>{assist[key]=v;save(key,v);renderPane()})));
   const out=el('em',{text:assist.bias+'%'});
   p.append(setrow(L('前轮制动力占比','Front brake bias'),slider(48,66,assist.bias,v=>{assist.bias=v;save('bias',v);out.textContent=v+'%'}),out));
@@ -494,6 +509,7 @@ const viewSettings=[['eyeHeight',['座椅高度（厘米）','Seat height (cm)']
 const seatByCar=CARS.map((_,i)=>Object.fromEntries(viewSettings.map(([key,,min,max,initial])=>[key,clamp(Number(getPref('seat-'+i+'-'+key,initial)),min,max)])));
 function syncSeat(){for(const [key] of viewSettings){const s=$('seat-'+key);if(s){s.value=seatByCar[selected][key];$('value-'+key).textContent=s.value;s.dispatchEvent(new Event('input'))}}}
 function paneView(p){
+  Driver.options(p,true);
   for(const [key,names,min,max] of viewSettings){const out=el('em',{text:seatByCar[selected][key]});
     p.append(setrow(L(names[0],names[1]),slider(min,max,seatByCar[selected][key],v=>{seatByCar[selected][key]=v;out.textContent=v;save('seat-'+selected+'-'+key,v)}),out))}
 }
@@ -555,7 +571,7 @@ function lapCodePanel(availableLaps,pending){
   }
   incoming.addEventListener('input',()=>{incoming.removeAttribute('aria-invalid');status.textContent=''});
   incoming.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();apply()}});
-  card.append(el('h3',{id:'lap-code-heading',text:L('圈速码 · 好友比较','Lap codes · Compare with friends')}),
+  card.append(el('h3',{id:'lap-code-heading',text:L('圈速码 · 好友比较','Lap codes · Compare with friends')+' · '+RULE.toUpperCase()}),
     el('p',{class:'desc',text:L('离线分享车号、有效或练习状态，以及总圈速和九段成绩，不含账号。导入圈可用于比较，但不计个人最佳，成绩不验真。','Share car number, valid or practice status, lap time and nine sectors offline. Imports are unverified and can be used for comparisons, but do not count as personal bests.')}),
     el('label',{for:'lap-code-source',text:L('分享我跑的圈','Share a lap I drove')}),
     el('div',{class:'lap-code-row'},select,copy),outgoing,
@@ -604,7 +620,8 @@ function paneLaps(p){
       (isBest?L('有效圈 · 个人最佳','Valid lap · personal best'):lapType(l))}));
     const sectors=el('details',{class:'lap-splits'},el('summary',{'aria-label':L('展开九段成绩','Show nine sector times')},mini),
       el('div',{class:'lap-split-values num'},Array.from({length:LAP_CODE_N},(_,i)=>
-        el('span',{text:'S'+(i+1)+'  '+fmt(sectorTime(l.splits,i,l.time))}))));
+        el('span',{text:'S'+(i+1)+'  '+fmt(sectorTime(l.splits,i,l.time))+
+          (Number.isFinite(l.speeds?.[i])?' · '+l.speeds[i]+' km/h':'')}))));
     const included=el('input',{type:'checkbox',class:'lap-scope','aria-label':L('纳入比较范围','Include in comparison range')+' · #'+l.car+' '+fmt(l.time)});
     included.checked=sectorScope.has(l.id);
     included.disabled=manualReference===l;
@@ -658,6 +675,11 @@ function paneGfx(p){
  p.append(withHint(setrow(L('材质贴图细节','Texture detail'),seg([['medium',L('标准','Standard')],['high',L('高','High')]],gfxSettings.textureDetail,v=>{gfxSettings.textureDetail=v;saveGfxSettings();renderPane()})),
   '切换路面沥青、路肩与草地砂石的贴图解析度与各向异性过滤清晰度。“高”可让远方路面纹理更锐利，显存占用略增。',
   'Switches asphalt, kerb and verge texture resolution and filtering crispness. High keeps distant road surface detail sharper with slightly more VRAM.'));
+ const sw=(title,value,handler)=>setrow(title,seg([[false,L('关','Off')],[true,L('开','On')]],value,v=>{handler(v);size();if(phase==='pause')renderDrive(0);renderPane()}));
+ p.append(withHint(sw(L('挡风玻璃反光','Windscreen reflections'),glassEnabled,v=>{glassEnabled=v;save('cabin-film',v)}),
+   '在座舱视角模拟薄玻璃、仪表台倒影与向阳散射。','Subtle dashboard reflection and sunlight scatter in cockpit view.'),
+  withHint(sw(L('局部车漆反射','Local paint reflections'),localReflections,v=>{localReflections=v;save('local-reflection',v)}),
+   '高材质下分帧采集沿途环境，低性能设备可关闭。','Captures nearby scenery across frames at high texture detail.'));
  const label=()=> (exposureStep>0?'+':'')+(exposureStep/10).toFixed(1)+' EV',out=el('em',{text:label()});
  p.append(withHint(setrow(L('赛道曝光补偿','Track exposure'),slider(-6,6,exposureStep,v=>{exposureStep=v;save('track-EV',v);out.textContent=label();size();if(phase==='pause')renderDrive(0)}),out),
   '微调赛道场景整体明暗与天空雾效亮度（-0.6 至 +0.6 EV），仅影响视觉曝光，不消耗额外性能。',
@@ -685,6 +707,7 @@ function renderHelp(){
   b.append(el('h3',{text:L('圈速规则','Lap rules')}),
     el('p',{text:L('沥青、路肩、水泥网格、绿色和米色缓冲带都算有效路面。','Asphalt, kerbs, concrete grids and the green and beige run-off strips all count as valid surfaces.')}),
     el('p',{text:L('四轮同时落在草地或砂石上，这一圈立刻变成练习圈：可以继续跑完、照常显示圈速和分段，但不计入个人最佳。用过回溯或“扶正并回到路面”的圈，同样记为练习圈。','The lap becomes a practice lap once all four wheels are on grass or gravel: you can finish it and still see the time and sectors, but it does not count for the personal best. A lap that used rewind or recover to track is a practice lap as well.')}),
+    el('p',{text:L('计时线在 BMW 桥前的方格处。进站圈在维修道对应横线结束，保留分段和测速，不计个人最佳。出站时留在白线右方。','The clock starts at the chequered stripe before the BMW bridge. In laps end at the pit timing line and keep splits and speeds without counting for PB. Stay right of the exit line.')}),
     el('p',{text:L('出站圈顺序经过检查点，再过起终点线即开始计时。历史圈速保存在本机，离线可用，不上传，最多保留 500 圈；个人最佳由有效圈推导。“设置 → 圈速”可把任意历史有效圈或练习圈设为 HUD 比较圈。','On the out lap pass the checkpoints in order, then cross the line to start timing. Lap history stays on this device, works offline, is never uploaded and keeps up to 500 laps; the personal best is derived from valid laps. Settings → Laps lets any valid or practice lap become the HUD reference.')}),tb);
 }
 function renderCredits(){
@@ -703,7 +726,13 @@ $('optGfx').onclick=()=>{const order=['low','medium','high','ultra'],i=order.ind
 $('start').onclick=start;$('resume').onclick=resume;$('quit').onclick=back;$('recover').onclick=recover;
 $('refly').onclick=()=>{resetState('flying');resume();notify(L('飞驰起步 · 正向过线即开始计时','Flying start · the clock starts when you cross the line'),4)};
 $('repit').onclick=()=>{resetState();resume();notify(L('维修区 · 出站圈','Pit lane · out lap'),3)};
-function padAction(n){if(n===9){if(phase==='pause')resume();else pauseGame()}else if(phase!=='run'||anyOverlay())return;else if(n===3)cycleCamera();else if(n===12)changeMode();else if(n===5)shiftGear(a,1,CARS[selected]);else if(n===4)shiftGear(a,-1,CARS[selected])}
+function paddle(dir){
+ if(auto&&!Driver.prefs.override&&a.gear>0&&!(a.gear===1&&dir<0&&Math.abs(a.u)<2.2))return;
+ if(shiftGear(a,dir,CARS[selected])&&auto&&a.gear>0&&Driver.prefs.override){
+   a.manualHold=2;notify(L('拨片接管 · 2 秒','Paddles · 2 s'),.65);
+ }
+}
+function padAction(n){if(n===9){if(phase==='pause'){if(!$('pause').hidden)resume()}else pauseGame()}else if(phase!=='run'||anyOverlay())return;else if(n===3)cycleCamera();else if(n===12)changeMode();else if(n===5)paddle(1);else if(n===4)paddle(-1)}
 function action(code){
   if(code==='F11'&&window.chrome?.webview){window.chrome.webview.postMessage('fullscreen');return}
   if(code==='F1'){openHelp();return}
@@ -712,8 +741,8 @@ function action(code){
   if(binds.pause.includes(code)){pauseGame();return}
   if(binds.camera.includes(code))cycleCamera();
   if(binds.mode.includes(code))changeMode();
-  if(binds.up.includes(code))shiftGear(a,1,CARS[selected]);
-  if(binds.down.includes(code))shiftGear(a,-1,CARS[selected]);
+  if(binds.up.includes(code))paddle(1);
+  if(binds.down.includes(code))paddle(-1);
 }
 addEventListener('keydown',e=>{
   if($('gw88Reward').open){if(e.code==='F1')e.preventDefault();return}
@@ -736,8 +765,9 @@ function controls(){
    lastPad=pad.buttons.map(b=>b.value>.55);
   }else lastPad=[];
   const key=(...ks)=>ks.some(k=>k&&keys.has(k))?1:0;
-  const axis=pad?.axes[0]||0,stick=Math.sign(axis)*clamp((Math.abs(axis)-.085)/.915,0,1)**1.14;
-  return {...assist,gas:Math.max(button(7),key(...binds.gas)),brake:Math.max(button(6),key(...binds.brake)),steer:stick||key(...binds.right)-key(...binds.left),analog:!!stick,auto,rewind:press(2)||!!key(...binds.rewind)};
+  Driver.connect(pad);
+  const stick=Driver.stick(pad?.axes[0]||0),digital=key(...binds.right)-key(...binds.left);
+  return {...assist,gas:Math.max(button(7),key(...binds.gas)),brake:Math.max(button(6),key(...binds.brake)),steer:digital||stick,analog:!!pad&&!digital,filter:Driver.prefs.filter/100,auto,rewind:press(2)||!!key(...binds.rewind)};
 }
 const bufferSize=1080;let head=0,count=0;
 function snapshot(){if(!history.length){head=0;count=0;history=new Array(bufferSize)}history[head]={...a};head=(head+1)%bufferSize;count=Math.min(count+1,bufferSize)}
@@ -752,8 +782,11 @@ function step(input){
   if(histFrames++%4===0)snapshot();
   previousPose={...a};
   const res=drive(a,CARS[selected],input);
-  // Grass alone counts; the separate timed-lap rule also counts gravel.
-  if(phase==='run'&&gw88Unlock!=='pending'&&!carVisible(GW88)&&a.grassFraction===1)saveGw88Unlock('pending');
+  if(a.crossedExit&&!previousPose.crossedExit)notify(L('出站越过白线 · 请靠右','Pit exit line crossed · keep right'),3);
+  else if(a.inPit&&previousPose.inPit&&previousPose.s<Course.pitSpeedEnd&&a.s>=Course.pitSpeedEnd)
+    notify(L('限速解除 · 沿白线右侧加速','Limiter off · accelerate right of the white line'),3);
+  // A service apron or the pit blend must never count as a grass unlock.
+  if(phase==='run'&&gw88Unlock!=='pending'&&!carVisible(GW88)&&!a.inPit&&a.grassFraction===1)saveGw88Unlock('pending');
   if(res)recordLap(res);
 }
 function interpolatedPose(previous,current,t){
@@ -762,12 +795,12 @@ function interpolatedPose(previous,current,t){
   if(!current.inPit)ds-=Math.round(ds/Course.L)*Course.L;
   if(Math.abs(ds)>4)return current;
   q.s=previous.s+t*ds;q.yaw=previous.yaw+t*angle(current.yaw-previous.yaw);
-  for(const k of ['u','d','steer','pitch','roll','heave'])q[k]=mix(previous[k],current[k],t);
+  for(const k of ['u','v','d','steer','pitch','roll','heave'])q[k]=mix(previous[k],current[k],t);
   q.ride=current.ride.map((h,i)=>mix(previous.ride[i],h,t));
   return q;
 }
 
-const chaseOffset=new THREE.Vector3();
+const upAxis=new THREE.Vector3(0,1,0);let cameraYaw=0;
 const steeringAxes=[.11,.347,.16,.2133].map(tilt=>new THREE.Vector3(0,Math.sin(tilt),Math.cos(tilt)));
 const wheelBumpTravel=[[.041,.049],[.039,.047],[.044,.052],[.038,.041]];
 const visibleTravel=new Float32Array(4);
@@ -797,11 +830,11 @@ function renderDrive(dt){
  for(let i=0;i<wheels.length;i++){
    const w=wheels[i];
    w.position.y=w.userData.restHeight+clamp(visibleTravel[i]-visualLift,-.17,clearance[i%2]);
-   w.rotation.order='YXZ';w.rotation.y=i%2===0?-car.steer:0;w.rotation.x-=(i%2===0?car.omegaF:car.omegaR)*dt;
+   w.rotation.order='YXZ';w.rotation.y=i%2===0?-car.steer:0;w.rotation.x-=(car.wheelOmega?.[i]??(i%2===0?car.omegaF:car.omegaR))*dt;
    const upright=w.userData.upright;
    if(upright){upright.position.y=w.position.y;upright.rotation.y=w.rotation.y}
  }
- raceCar.userData.brakeLight.value=(car.brake>.08||car.inPit&&car.u>17.12)?1:0;
+ raceCar.userData.brakeLight.value=(car.brake>.08||car.inPit&&Course.pitLimited(car.s)&&car.u>17.12)?1:0;
  inside.position.copy(pos);inside.rotation.copy(raceCar.rotation);inside.visible=camMode===1;raceCar.visible=camMode!==3;
  inside.userData.paint(car,camMode===1);
  if(raceCar.userData.steering)raceCar.userData.steering.quaternion.setFromAxisAngle(steeringAxes[selected],-car.steer*9);
@@ -812,9 +845,9 @@ function renderDrive(dt){
    // The 911 shares body and cabin primitives. Restore the unmodified
    // material as soon as the driver camera is left.
    const trim=material.userData.originalTrim??={color:material.color.clone(),roughness:material.roughness,env:material.envMapIntensity};
-   material.color.copy(trim.color).multiplyScalar(camMode===1?.48:1);
+   material.color.copy(trim.color).multiplyScalar(camMode===1?.59:1);
    material.roughness=camMode===1?Math.max(.74,trim.roughness):trim.roughness;
-   material.envMapIntensity=trim.env*(camMode===1?.34:1);
+   material.envMapIntensity=trim.env*(camMode===1?.43:1);
  }
  NaturalLight.atCar(pos,sn,cs,CARS[selected].wb,camMode===0);
  const v=Gfx.v,rot=raceCar.quaternion;
@@ -829,15 +862,20 @@ function renderDrive(dt){
  if(camMode===2){eye=wpos(0,1.01,-.92);look=wpos(0,.94,-11.5);fov=69;}
  if(camMode===3){eye=wpos(0,.52,-2.43);look=wpos(0,.52,-12);fov=76;}
  if(camMode===0){
-   eye.sub(pos);
-   if(focusedCamera)chaseOffset.lerp(eye,1-Math.exp(-dt*26));else chaseOffset.copy(eye);
-   camera.position.copy(pos).add(chaseOffset);
+   // Follow actual body rotation. Retain a small velocity bias for vision
+   // down the road, but reduce it when the tail breaks away. No stick look-ahead.
+   cameraYaw=Driver.chaseHeading(cameraYaw,yaw,car.u,car.v,dt,focusedCamera);
+   const offset=angle(yaw-cameraYaw);
+   eye.sub(pos).applyAxisAngle(upAxis,offset);
+   look.sub(pos).applyAxisAngle(upAxis,offset*.8).add(pos);
+   camera.position.copy(pos).add(eye);
  }else camera.position.copy(eye);
- camera.up.set(0,1,0);if(camMode!==0)camera.up.applyQuaternion(rot);camera.lookAt(look);camera.fov=fov;camera.updateProjectionMatrix();focusedCamera=true;
+ camera.up.set(0,1,0);if(camMode!==0)camera.up.applyQuaternion(rot);if(camMode===1)camera.up.lerp(v(0,1,0),Driver.prefs.level/100).normalize();camera.lookAt(look);camera.fov=fov;camera.updateProjectionMatrix();focusedCamera=true;
 
 
  world.venue.update(car);world.sky.position.copy(camera.position);followSun(world,pos);world.vegetation.cull(camera);world.vegetation.update?.(performance.now()/1000);world.details(camera.position);
- if(inside.visible)inside.userData.capture();raceCar.updateMatrixWorld(true);visualFX?.update(car,raceCar,dt,audioFX,camera);postFX?postFX.render(world.scene,camera,gfxSettings):renderer.render(world.scene,camera);
+ NaturalLight.capture(renderer,world,raceCar,inside,camera,localReflections&&gfxSettings.textureDetail==='high'&&camMode===0);
+ if(inside.visible)inside.userData.capture();raceCar.updateMatrixWorld(true);visualFX?.update(car,raceCar,dt,audioFX,camera,rewinding);postFX?postFX.render(world.scene,camera,gfxSettings):renderer.render(world.scene,camera);
 }
 
 /* ---------- driving HUD ---------- */
@@ -886,8 +924,8 @@ function renderCluster(now=performance.now()){
 function updateHud(){
   if(!a)return;
   const c=CARS[selected],speed=Math.hypot(a.u,a.v);
-  $('lapsDone').textContent=String(Math.max(0,a.lap-1)).padStart(2,'0');$('lapGhost').textContent=String(Math.max(1,a.lap)).padStart(2,'0');
-  const st=$('lapState'),practice=a.invalid||a.rewound||a.recovered;st.className='pill '+(practice?'warn':'on');st.hidden=!a.lap;st.firstChild.textContent=a.lap?(practice?L('练习圈','Practice'):L('有效圈','Valid')):'';
+  $('lapsDone').textContent=String(a.lastLap).padStart(2,'0');$('lapGhost').textContent=String(a.lap||a.lastLap+1).padStart(2,'0');
+  const st=$('lapState'),practice=a.invalid||a.rewound||a.recovered;st.className='pill '+(practice||a.inPit?'warn':'on');st.hidden=!a.lap;st.firstChild.textContent=a.lap?(a.inPit?L('进站圈','In lap'):practice?L('练习圈','Practice'):L('有效圈','Valid')):'';
   const ref=comparisonLap(),label=$('sessionBest').previousElementSibling;
   if(label)label.textContent=ref?.imported?L('导入比较圈','Imported reference'):referenceIsHistorical()?L('比较圈','Reference'):L('本场最佳','Session best');
   $('timer').textContent=a.lap?fmt(Math.max(.001,a.clock)):'0:00.000';$('sessionBest').textContent=fmt(ref?.time);
@@ -905,7 +943,10 @@ function updateHud(){
   if(getPref('map-ahead',true)!==false){const want=clamp(speed/85,0,1)*6-a.brake*5+a.gas*3;aheadShift+=(want-aheadShift)*.25;drawAhead(a,aheadShift)}
   renderCluster();
   const p=(a.inPit?Course.pit:Course.road).at(a.s),wrong=!a.inPit&&a.u*Math.cos(angle(a.yaw-p.yaw))<-3;
-  const msg=rewinding?L('◀◀ 回溯中','◀◀ Rewinding'):wrong?L('逆向行驶','Wrong way'):performance.now()<toastEnd?toast:a.lap&&a.splitNo&&a.clock-a.splitAt<3?'S'+a.splitNo+'   '+fmt(a.split):'';
+  const pitHint=a.inPit?(a.s<Course.pitSpeedStart?'60 km/h · '+Math.ceil(Course.pitSpeedStart-a.s)+' m':
+    Course.pitLimited(a.s)?L('维修区','Pit lane')+' 60 km/h · '+Math.ceil(Course.pitSpeedEnd-a.s)+' m':L('出站 · 靠右','Exit · keep right')):'';
+  const msg=rewinding?L('◀◀ 回溯中','◀◀ Rewinding'):wrong?L('逆向行驶','Wrong way'):performance.now()<toastEnd?toast:pitHint||(a.lap&&a.splitNo&&a.clock-a.splitAt<3?
+    'S'+a.splitNo+'   '+fmt(sectorTime(a.sectorTimes,a.splitNo-1))+'   ·   '+Math.round(a.trapSpeeds[a.splitNo-1])+' km/h':'');
   const n=$('notice');n.hidden=!msg;if(msg)n.lastChild.textContent=msg;
 }
 function failure(e){lobbyMusic.stop();$('fatal').hidden=false;$('fatal').textContent=L('无法启动三维画面。请检查浏览器或 WebView2 的硬件加速。技术信息：','Could not start the 3D view. Check hardware acceleration in the browser or WebView2. Details: ')+(e.message||e);console.error(e);window.chrome?.webview?.postMessage('graphics-error')}
@@ -922,10 +963,11 @@ function loop(now){
    const az=Math.atan2(.78,1.14)+orbitYaw,el=clamp(Math.asin(clamp(1.6/(base*1.38),-1,1))+orbitPitch,-.03,Math.asin(clamp(5.5/radius,-1,1)));
    camera.position.set(radius*Math.sin(az),.52+radius*Math.sin(el),-radius*Math.cos(az));camera.up.set(0,1,0);camera.lookAt(0,.52,0);renderer.render(showroom,camera);
   }else if(phase==='run'){
-   const input=controls();
+   const input=controls();if(phase!=='run'){requestAnimationFrame(loop);return}
    acc+=dt;while(acc>=DT){step(input);acc-=DT}
-   audioFX.update(a,camMode,rewinding);renderDrive(dt);renderCluster(now);if(now-lastHud>45){updateHud();lastHud=now}
+   Driver.rumble(a,CARS[selected],now,!auto);audioFX.update(a,camMode,rewinding);renderDrive(dt);renderCluster(now);if(now-lastHud>45){updateHud();lastHud=now}
   }
+  if(phase==='pause'&&document.hasFocus()&&!$('pause').hidden)controls();
   updatePerformance(now);requestAnimationFrame(loop);
 }
 try{

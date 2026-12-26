@@ -2,6 +2,20 @@
 
 [首页 / Home](README.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest) · [全部版本 / All releases](https://github.com/ShiroSiRKo/Ringko/releases)
 
+## v0.49
+
+- **驾驶与反馈**　调整转向建立和回中、草地起步与后轮打滑。支持手柄震动，改善碰撞、刮底声和追尾视角的跟随。
+- **车辆平衡**　加强 BMW 的加速响应和前轮抓地，调整 911 和 AMG 的表现，保留各车齿比、动力与转向差异。
+- **赛道与维修区**　调整 Goodyear、Veedol、Aremberg、Breidscheid 和 Brünnchen 的路宽、路肩或防护设施。车库与暂停菜单可选飞驰起步或维修区出站，维修区限速 60 km/h。
+- **计时**　更新起终点和分段位置，圈速列表可查看九段用时和八处过线速度。旧存档保留，v0.49 的圈速单独记录。
+
+### English
+
+- Revised steering response, return to centre, wheelspin on grass, chase camera, impact and underbody sounds. Added vibration for compatible controllers.
+- Improved BMW acceleration and front grip. Rebalanced the 911 and AMG while retaining distinct gearing and handling.
+- Revised track edges, kerbs or barriers at Goodyear, Veedol, Aremberg, Breidscheid and Brünnchen. Choose a flying start or leave the pits. The pit limit is 60 km/h.
+- Updated the start line and timing gates. Expand a lap to see nine splits and eight crossing speeds. Previous saves are retained. The v0.49 lap history is separate.
+
 ## v0.41
 
 **Windows x64 · 纽博格林单人计时 / Nürburgring time trial**

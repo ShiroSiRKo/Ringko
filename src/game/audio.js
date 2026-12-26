@@ -133,15 +133,25 @@ class RaceAudio {
    return {low,hi,p};
   });
   // Continuous underbody / carbon splitter & skid-plank ground scrape
-  const uPan=a.createStereoPanner();uPan.pan.value=0;uPan.connect(this.master);
-  const uBodyF=a.createBiquadFilter();uBodyF.type='bandpass';uBodyF.frequency.value=235;uBodyF.Q.value=1.45;
+  // A few irregular scuffs per metre. The speed controls how quickly a
+  // skid block encounters the next patch of aggregate, not its pitch.
+  const raspBuffer=a.createBuffer(1,buf.length,a.sampleRate),rasp=raspBuffer.getChannelData(0);
+  let wear=.5;
+  for(let j=0;j<rasp.length;j++){
+    if(j%Math.round(a.sampleRate*.008)===0)wear=.18+Math.abs(data[(j+320)%data.length])**2*1.65;
+    rasp[j]=data[j]*wear;
+  }
+  const shoe=a.createBufferSource();shoe.loop=true;shoe.buffer=raspBuffer;shoe.start();
+  const uPan=a.createStereoPanner();uPan.pan.value=0;const floorRoll=a.createBiquadFilter();floorRoll.type='lowpass';floorRoll.frequency.value=875;floorRoll.Q.value=.56;
+  uPan.connect(floorRoll);floorRoll.connect(this.master);
+  const uBodyF=a.createBiquadFilter();uBodyF.type='bandpass';uBodyF.frequency.value=124;uBodyF.Q.value=.88;
   const uBodyG=a.createGain();uBodyG.gain.value=0;
   source.connect(uBodyF);uBodyF.connect(uBodyG);uBodyG.connect(uPan);
-  const uGritF1=a.createBiquadFilter();uGritF1.type='bandpass';uGritF1.frequency.value=1180;uGritF1.Q.value=1.7;
-  const uGritF2=a.createBiquadFilter();uGritF2.type='bandpass';uGritF2.frequency.value=2950;uGritF2.Q.value=2.2;
+  const uGritF1=a.createBiquadFilter();uGritF1.type='bandpass';uGritF1.frequency.value=283;uGritF1.Q.value=.86;
+  const uGritF2=a.createBiquadFilter();uGritF2.type='bandpass';uGritF2.frequency.value=645;uGritF2.Q.value=1.12;
   const uGritG=a.createGain();uGritG.gain.value=0;
-  source.connect(uGritF1);airSource.connect(uGritF2);uGritF1.connect(uGritG);uGritF2.connect(uGritG);uGritG.connect(uPan);
-  this.underScrape={bodyF:uBodyF,bodyG:uBodyG,f1:uGritF1,f2:uGritF2,gritG:uGritG,p:uPan};
+  shoe.connect(uGritF1);shoe.connect(uGritF2);uGritF1.connect(uGritG);uGritF2.connect(uGritG);uGritG.connect(uPan);
+  this.underScrape={shoe,bodyF:uBodyF,bodyG:uBodyG,f1:uGritF1,f2:uGritF2,gritG:uGritG,p:uPan};
   // Pre-baked impulse buffers for wheel-arch stone pings and rhythmic kerb ribs
   const sr=a.sampleRate;
   this.stoneBuf=a.createBuffer(1,Math.round(sr*.028),sr);
@@ -158,12 +168,14 @@ class RaceAudio {
    const slap=(Math.random()*2-1)*Math.exp(-u*360)*.58;
    kPcm[i]=(thump*.82+slap)*.92;
   }
-  const scrapeP=a.createStereoPanner();scrapeP.pan.value=0;scrapeP.connect(this.master);
-  const scrapeF1=a.createBiquadFilter();scrapeF1.type='bandpass';scrapeF1.frequency.value=980;scrapeF1.Q.value=2.4;
-  const scrapeF2=a.createBiquadFilter();scrapeF2.type='bandpass';scrapeF2.frequency.value=2350;scrapeF2.Q.value=3.2;
+  const scrapeP=a.createStereoPanner();scrapeP.pan.value=0;const railRoll=a.createBiquadFilter();railRoll.type='lowpass';railRoll.frequency.value=1220;railRoll.Q.value=.6;
+  scrapeP.connect(railRoll);railRoll.connect(this.master);
+  const scrapeF1=a.createBiquadFilter();scrapeF1.type='bandpass';scrapeF1.frequency.value=210;scrapeF1.Q.value=.92;
+  const scrapeF2=a.createBiquadFilter();scrapeF2.type='bandpass';scrapeF2.frequency.value=715;scrapeF2.Q.value=1.13;
   const scrapeG=a.createGain();scrapeG.gain.value=0;
   source.connect(scrapeF1);airSource.connect(scrapeF2);scrapeF1.connect(scrapeG);scrapeF2.connect(scrapeG);scrapeG.connect(scrapeP);
   this.scrape={f1:scrapeF1,f2:scrapeF2,g:scrapeG,p:scrapeP};
+  this.bodyHits={rail:this.impactBank(true),floor:this.impactBank(false)};
   this.bump=noise('bandpass',240,1.1);this.abs=noise('bandpass',310,1.0);
   this.absDepth=a.createGain();this.absDepth.gain.value=0;
   const absPulse=a.createOscillator();absPulse.frequency.value=16;
@@ -242,7 +254,7 @@ class RaceAudio {
   this.setOrders(this.exhaust,this.orders.exhaust,.172*this.orders.level,.12);
   this.setOrders(this.intake,this.orders.intake,.089*this.orders.level,-.33);
   this.contactEvents=[0,0,0,0];this.bottomEvent=0;this.hitVariant=0;this.lastContact=[-5,-5,-5,-5];
-  this.tyreDebris=[0,0,0,0];this.kerbPhase=[0,.45,.08,.53];this.activeStones=0;this.activeKerbs=0;this.activeImpacts=0;this.lastImpactAt={};
+  this.tyreDebris=[0,0,0,0];this.kerbPhase=[0,.45,.08,.53];this.activeStones=0;this.activeKerbs=0;this.activeImpacts=0;this.activeBodyHits=0;this.lastImpactAt={};
   this.soundRPM=0;this.soundLoad=0;
   this.lastTime=ctx.currentTime;this.quiet(false);
   if(typeof ctx.startRendering!=='function')ctx.resume().catch(()=>{});
@@ -307,20 +319,61 @@ class RaceAudio {
   source.onended=()=>{this.activeImpacts=Math.max(0,this.activeImpacts-1);source.disconnect();gain.disconnect();panner.disconnect();};
   source.start(now);
  }
- barrierClang(pan,strength,speed,cockpit){
-  if(this.activeImpacts>=5)return;
-  this.activeImpacts++;
-  const c=this.ctx,now=c.currentTime,dur=.24+.14*strength;
-  const osc=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain(),p=c.createStereoPanner();
-  osc.type='triangle';osc.frequency.setValueAtTime(340+strength*190+speed*2.2,now);
-  osc.frequency.exponentialRampToValueAtTime(125+strength*40,now+dur);
-  f.type='bandpass';f.frequency.value=cockpit?720:1320;f.Q.value=1.8;
-  g.gain.setValueAtTime((cockpit?.16:.24)*(.35+.65*strength),now);
-  g.gain.exponentialRampToValueAtTime(.0008,now+dur);
-  p.pan.value=pan;
-  osc.connect(f);f.connect(g);g.connect(p);p.connect(this.master);
-  osc.onended=()=>{this.activeImpacts=Math.max(0,this.activeImpacts-1);osc.disconnect();f.disconnect();g.disconnect();p.disconnect();};
-  osc.start(now);osc.stop(now+dur+.02);
+ // Separate short, lossy panel responses for guardrail contact and floor
+ // compression. Excite them with a few irregular noise bursts instead of
+ // a swept tone. Bake once, with identical time scales at 44.1 and 48 kHz.
+ impactBank(rail){
+  const ctx=this.ctx,sr=ctx.sampleRate;
+  return [0,1,2].map(index=>{
+   let seed=523+index*1289+(rail?701:0);
+   const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648)-1;
+   const n=Math.ceil((rail?.48:.32)*sr),buf=ctx.createBuffer(1,n,sr),y=buf.getChannelData(0);
+   const modes=(rail?[[78,.036,.76],[123,.021,.8],[212,.036,.68],[333,.021,.62],[578,.015,.46],[845,.011,.36]]:
+     [[46,.029,1],[71,.037,.91],[107,.022,.61],[173,.017,.28],[241,.013,.19],[347,.010,.12]])
+    .map(([freq,decay,weight])=>{
+     const w=2*Math.PI*freq*(1+noise()*.074)/sr,r=Math.exp(-1/(sr*decay));
+     return {a:2*r*Math.cos(w),b:r*r,g:Math.sin(w)*weight,x:0,z:0};
+    });
+   let peak=0,slow=0,rough=0;
+   const second=(rail?.046:.021)*(1+noise()*.21);
+   for(let j=0;j<n;j++){
+    const t=j/sr,k=t-second;
+    const burst=Math.exp(-t/(rail?.024:.018))+(k>0?.64*Math.exp(-k/.027):0)+
+       (rail&&k>.046?.24*Math.exp(-(k-.046)/.031):0);
+    const force=noise()*burst;
+    let value=0;
+    for(const m of modes){
+     const sample=m.a*m.x-m.b*m.z+force*m.g;
+     m.z=m.x;m.x=sample;value+=sample;
+    }
+    // Crumple and granular friction, low-passed before the short tail.
+    slow+=(force-slow)*(1-Math.exp(-5700/sr));rough+=(slow-rough)*(1-Math.exp(-6800/sr));
+    const envelope=Math.min(1,t/.002,(n-j)/(.032*sr));
+    y[j]=(value+rough*(rail?116:12))*envelope;peak=Math.max(peak,Math.abs(y[j]));
+   }
+   for(let j=0;j<n;j++)y[j]*=.92/Math.max(peak,.01);
+   return buf;
+  });
+ }
+ bodyStrike(kind,pan,strength,cockpit){
+  const c=this.ctx,now=c.currentTime,rail=kind==='rail';
+  if(this.activeBodyHits>=4||now-(this.lastImpactAt[kind]??-5)<(rail?.105:.075))return;
+  this.lastImpactAt[kind]=now;
+  this.activeBodyHits++;
+  // Briefly make room in the engine mix. Road noise and player volume stay intact.
+  const engine=this.engineParams?this.engineMix:this.fallbackMix,normal=this.engineParams ? .88 : 1;
+  engine.gain.cancelScheduledValues(now);
+  engine.gain.setTargetAtTime(normal*(.69-.23*strength),now,.009);
+  engine.gain.setTargetAtTime(normal,now+.082,.075);
+  const source=c.createBufferSource(),tone=c.createBiquadFilter(),g=c.createGain(),p=c.createStereoPanner();
+  const bank=this.bodyHits[kind];source.buffer=bank[this.hitVariant++%bank.length];
+  source.playbackRate.value=1.04-.15*strength;
+  tone.type='lowpass';tone.frequency.value=rail?(cockpit?730:1120):(cockpit?201:231);tone.Q.value=.54;
+  g.gain.value=(rail?(cockpit?1.56:1.52):(cockpit?1.54:1.37))*(.50+.50*Math.sqrt(strength));
+  p.pan.value=pan*(cockpit?.54:.81);
+  source.connect(tone);tone.connect(g);g.connect(p);p.connect(this.master);
+  source.onended=()=>{this.activeBodyHits=Math.max(0,this.activeBodyHits-1);source.disconnect();tone.disconnect();g.disconnect();p.disconnect()};
+  source.start(now);
  }
  // Modal stone/debris impact routed through pre-allocated stereo filter buses
  stoneImpact(corner,isGravel,strength,speed,cockpit){
@@ -452,12 +505,12 @@ class RaceAudio {
   const kerbRumble=clamp((a.kerbFraction||0)*1.6,0,1)*(.55+(a.kerbShock||0)*.75)*clamp(speed/14,0,1);
   set(this.kerbThump.g.gain,rew?0:kerbRumble*(cockpit?.24:.18),.025);
   set(this.kerbThump.f.frequency,86+fast*48+(a.kerbShock||0)*22,.035);
-  const scraping=a.hit>.01&&speed>2?clamp(a.hit/.18,0,1)*clamp(speed/28,.25,1):0;
-  set(this.scrape.g.gain,rew?0:scraping*(cockpit?.14:.22),.025);
-  set(this.scrape.f1.frequency,860+fast*480,.04);
-  set(this.scrape.f2.frequency,2100+fast*950,.04);
-  set(this.scrape.p.pan,clamp(a.barrierPan||0,-1,1)*(cockpit?.62:.78),.03);
-  set(this.bump.g.gain,a.hit>.13?.48:!p&&a.shift>.06?.21:0,.016);
+  const scraping=clamp((a.railRub||0)*1.17,0,1);
+  set(this.scrape.g.gain,rew?0:scraping*(cockpit?.49:.56),.025);
+  set(this.scrape.f1.frequency,151+fast*108,.04);
+  set(this.scrape.f2.frequency,449+fast*287,.04);
+  set(this.scrape.p.pan,clamp(a.rubPan??a.barrierPan??0,-1,1)*(cockpit?.62:.78),.03);
+  set(this.bump.g.gain,!rew&&!p&&a.shift>.06?.21:0,.016);
   const antiLock=clamp(Math.max(a.absF||0,a.absR||0)*2.6,0,1);
   const absLevel=brake*antiLock*clamp(speed/14,0,1);
   set(this.abs.g.gain,absLevel*.095,.012);
@@ -497,8 +550,10 @@ class RaceAudio {
    if(defl>maxDeflect){maxDeflect=defl;deflectSide=side;}
   }
   const grassTotal=a.grassFraction||0,gravelTotal=a.gravelFraction||0;
+  const dig=clamp((Math.abs(a.omegaR*.338-a.u)-.7)/7,0,1)*clamp((16-speed)/9,0,1);
+  const turfMotion=Math.max(roll,dig);
   for(let sIdx=0;sIdx<2;sIdx++){
-   const gLvl=rew?0:sideGrass[sIdx]*roll*(.45+.55*sideBump[sIdx])*(cockpit?.058:.095);
+   const gLvl=rew?0:sideGrass[sIdx]*turfMotion*(.45+.55*sideBump[sIdx])*(cockpit?.058:.095);
    set(this.grassRustle[sIdx].g.gain,gLvl,.032);
    set(this.grassRustle[sIdx].f.frequency,(cockpit?2350:3450)+speed*22+sideBump[sIdx]*480,.045);
    const grvDrive=sideGravel[sIdx]*roll*(.62+.42*sideBump[sIdx]+latSlip*.65);
@@ -507,17 +562,18 @@ class RaceAudio {
    set(this.gravelChurn[sIdx].hi.g.gain,rew?0:grvDrive*(cockpit?.095:.145),.030);
    set(this.gravelChurn[sIdx].hi.f.frequency,(cockpit?1450:2250)+speed*18+latSlip*420,.040);
   }
-  set(this.grassEarth.g.gain,rew?0:grassTotal*roll*(.35+.75*a.roughness+Math.abs(a.heaveRate||0)*.55)*(cockpit?.15:.10),.032);
+  set(this.grassEarth.g.gain,rew?0:grassTotal*turfMotion*(.35+.75*a.roughness+Math.abs(a.heaveRate||0)*.55)*(cockpit?.15:.10),.032);
   set(this.grassEarth.f.frequency,96+speed*1.6+a.roughness*44,.045);
   // Continuous underbody / carbon splitter & floor ground scrape
   const bellySink=gravelTotal*.046+grassTotal*.022+(a.kerbFraction||0)*.015;
   const scrapeDepth=clamp((maxDeflect+bellySink-.072)/.075,0,1);
-  const underActive=speed>4.5?scrapeDepth*clamp(speed/24,.25,1.15)*(.72+.28*Math.sin(t*43)*Math.sin(t*19)):0;
-  set(this.underScrape.bodyG.gain,rew?0:underActive*(cockpit?.24:.14),.024);
-  set(this.underScrape.bodyF.frequency,195+fast*95+a.roughness*55,.035);
-  set(this.underScrape.gritG.gain,rew?0:underActive*(cockpit?.15:.23),.024);
-  set(this.underScrape.f1.frequency,940+fast*560+gravelTotal*240,.035);
-  set(this.underScrape.f2.frequency,2450+fast*1150,.035);
+  const underActive=speed>2?Math.max(a.floorRub||0,scrapeDepth*clamp(speed/24,.25,1.15)*clamp(.68+.19*Math.abs(a.heaveRate||0)+.32*a.roughness,.58,1.14)):0;
+  set(this.underScrape.shoe.playbackRate,.60+fast*.85,.051);
+  set(this.underScrape.bodyG.gain,rew?0:underActive*(cockpit?1.30:1.06),.024);
+  set(this.underScrape.bodyF.frequency,98+fast*49+a.roughness*29,.035);
+  set(this.underScrape.gritG.gain,rew?0:underActive*(cockpit?.32:.45),.024);
+  set(this.underScrape.f1.frequency,245+fast*129+gravelTotal*63,.035);
+  set(this.underScrape.f2.frequency,568+fast*221,.035);
   set(this.underScrape.p.pan,deflectSide*(cockpit?.45:.62),.035);
   // Per-wheel stochastic stone/debris impacts + speed-locked rhythmic kerb ribs
   const kerbBusHz=(cockpit?640:1280)+speed*11+(a.kerbShock||0)*320;
@@ -559,12 +615,11 @@ class RaceAudio {
   const barrier=a.barrierEvent||0;
   if(!rew&&barrier>this.barrierEvent){
    const strength=clamp(a.barrierStrength||0,0,1),pan=clamp(a.barrierPan||0,-1,1);
-   this.surfaceImpact('chassis',pan,(cockpit?.50:.38)*(.34+.66*strength),speed);
-   this.barrierClang(pan,strength,speed,cockpit);
+   this.bodyStrike('rail',pan,strength,cockpit);
   }
   this.barrierEvent=barrier;
   const bottom=a.bottomEvent||0;
-  if(!rew&&bottom>this.bottomEvent)this.surfaceImpact('chassis',a.bottomSide*.37,(cockpit?.73:.55)*a.bottomStrength,speed);
+  if(!rew&&bottom>this.bottomEvent)this.bodyStrike('floor',a.bottomSide*.37,clamp(a.bottomStrength||0,0,1),cockpit);
   this.bottomEvent=bottom;
  }
 }

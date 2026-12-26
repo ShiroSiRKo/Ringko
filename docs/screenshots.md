@@ -1,8 +1,26 @@
-# Ringko · Green Hell　/　v0.41
+# Ringko · Green Hell　/　v0.49
 
 [返回首页 / Home](../README.md) · [English guide](../README.en.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest)
 
 点击图片放大查看。 · Select a screenshot to enlarge it.
+
+### 飞驰起步 / Flying start
+
+[![飞驰起步 / Flying start](screenshots/v049-flying.jpg)](screenshots/v049-flying.jpg)
+
+### Aremberg · 驾驶舱 / Cockpit
+
+[![Aremberg · 驾驶舱 / Cockpit](screenshots/v049-aremberg-seat.jpg)](screenshots/v049-aremberg-seat.jpg)
+
+### 维修区 / Pit lane
+
+[![维修区 / Pit lane](screenshots/v049-pit.jpg)](screenshots/v049-pit.jpg)
+
+### 车库 / Garage
+
+[![车库 / Garage](screenshots/v049-garage.jpg)](screenshots/v049-garage.jpg)
+
+## v0.41 历史截图 / Archived screenshots
 
 ### 奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife
 

@@ -77,6 +77,7 @@ const Barriers=(()=>{
   return depth>=-.001?{depth,nf,nr,nx,nz,lever,tangentArm}:null;
  }
  function resolve(a,c,p,dt){
+  a.railRub=(a.railRub||0)*Math.exp(-dt/.135);
   let x=p.x+p.tz*a.d,z=p.z-p.tx*a.d;
   const list=bins.get(key(Math.floor(x/cell),Math.floor(z/cell)));if(!list)return;
   let touching=false;
@@ -91,11 +92,18 @@ const Barriers=(()=>{
     const impulse=-inward/(1+lever*lever/I);
     a.u+=nf*impulse;a.v+=nr*impulse;a.r+=lever*impulse/I;
     const slide=a.u*nr-a.v*nf+a.r*tangentArm;
+    // Sustain abrasion from actual tangential travel against the barrier,
+    // even below the discrete crash threshold. A head-on hit has no scrape.
+    const rub=clamp(Math.abs(slide)/26,0,1)*clamp(.32+Math.sqrt(impulse)*.7,0,1);
+    if(rub>a.railRub){a.railRub=rub;a.rubPan=clamp(-nr,-1,1);}
     const friction=clamp(slide/(1+tangentArm*tangentArm/I),-impulse*.64,impulse*.64);
     a.u-=nr*friction;a.v+=nf*friction;a.r-=tangentArm*friction/I;
-    if(inward< -2){
-     a.hit=.18;a.barrierEvent=(a.barrierEvent||0)+1;
-     a.barrierStrength=clamp((-inward-2)/16,0,1);a.barrierPan=clamp(-nr,-1,1);
+    if(inward< -1.05){
+     const strength=clamp((-inward-1)/13,.09,1);
+     if(a.hit<.10||strength>(a.barrierStrength||0)){
+      a.hit=.18;a.barrierEvent=(a.barrierEvent||0)+1;
+      a.barrierStrength=strength;a.barrierPan=clamp(-nr,-1,1);
+     }
     }
    }
    const push=Math.max(0,depth)+.0015;

@@ -11,6 +11,16 @@ function installShadowCascades(world,camera,shadowResolution){
  const read=i=>`getShadow(directionalShadowMap[${i}],directionalLightShadows[${i}].shadowMapSize,
    directionalLightShadows[${i}].shadowBias,directionalLightShadows[${i}].shadowRadius,vDirectionalShadowCoord[${i}])`;
  THREE.ShaderChunk.lights_fragment_begin=chunk.slice(0,start)+`
+ // A broken cloud deck modulates only direct sunlight. Project onto the
+ // same world plane for the road, cars, cockpit, forest and reflections.
+ #if UNROLLED_LOOP_INDEX == 0
+   vec3 sunPoint=cameraPosition-vViewPosition*mat3(viewMatrix);
+   vec2 groundSun=sunPoint.xz-vec2(1.244,.905)*(sunPoint.y-600.);
+   float cloud=sin(dot(groundSun,vec2(.011,.017)))+.67*sin(dot(groundSun,vec2(.029,-.024)))+
+     .29*sin(dot(groundSun,vec2(.047,.068)))+.16*sin(dot(groundSun,vec2(.125,-.084)));
+   float exposure=smoothstep(-.52,1.01,cloud);
+   directLight.color*=mix(vec3(1.12,1.09,1.05),vec3(.38,.44,.53),exposure);
+ #endif
  #if NUM_DIR_LIGHT_SHADOWS == 2
   #if UNROLLED_LOOP_INDEX == 0
    if(receiveShadow && directLight.visible){

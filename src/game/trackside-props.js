@@ -4,7 +4,7 @@
 // whole lap costs a few extra draw calls.
 const TracksideProps=(()=>{
  const T=THREE;
- const GLASS=0x12171c,TRIM=0x25292c,TYRE=0x0a0b0d,CANVAS=0xb6b5ad;
+ const GLASS=0x394d5a,TRIM=0x25292c,TYRE=0x0a0b0d,CANVAS=0xb6b5ad;
  const part=()=>({p:[],c:[]});
  const push=(o,pts,color)=>{const c=new T.Color(color);for(const v of pts){o.p.push(v[0],v[1],v[2]);o.c.push(c.r,c.g,c.b);}};
  const quad=(o,a,b,c,d,color)=>{push(o,[a,b,c],color);push(o,[a,c,d],color);};
@@ -35,25 +35,89 @@ const TracksideProps=(()=>{
   const dz=z1-z0,dy=y1-y0,len=Math.hypot(dz,dy)||1,nz=dy/len,ny=-dz/len;
   quad(o,[-half,y0+ny*off,z0+nz*off],[half,y0+ny*off,z0+nz*off],[half,y1+ny*off,z1+nz*off],[-half,y1+ny*off,z1+nz*off],color);
  };
- const sideGlass=(o,half,z0,z1,y0,y1)=>{for(const s of [-1,1])quad(o,[s*(half+.045),y0,z0],[s*(half+.045),y0,z1],[s*(half+.045),y1,z1],[s*(half+.045),y1,z0],GLASS);};
+ const sideGlass=(o,half,z0,z1,y0,y1)=>{
+   const count=Math.max(1,Math.round(Math.abs(z1-z0)/1.18));
+   for(const sign of [-1,1])for(let j=0;j<count;j++){
+     const x=sign*(half+.045),a=z0+(z1-z0)*(j+.033)/count,b=z0+(z1-z0)*(j+.967)/count;
+     quad(o,[x,y0,a],[x,y0,b],[x,y1,b],[x,y1,a],j%2?0x354651:GLASS)
+   }
+ };
  const endGlass=(o,z,half,y0,y1)=>quad(o,[-half,y0,z],[half,y0,z],[half,y1,z],[-half,y1,z],GLASS);
  const awning=(o,half,z0,z1,top,reach)=>{
   quad(o,[half,top,z0],[half,top,z1],[half+reach,top-.42,z1],[half+reach,top-.42,z0],CANVAS);
   for(const z of [z0+.04,z1-.04])box(o,half+reach-.03,(top-.42)/2,z,.05,top-.42,.05,TRIM);
  };
- const wheels=(o,width,z0,z1,r)=>{for(const z of [z0,z1])box(o,0,r,z,width+.05,r*2,r*2,TYRE);};
+ const wheels=(o,width,z0,z1,r)=>{
+  for(const z of new Set([z0,z1]))for(const side of [-1,1]){
+   const x=side*(width*.5+.021);
+   const point=(x,k,size)=>[x,r+Math.sin(k*Math.PI/5)*size,z+Math.cos(k*Math.PI/5)*size];
+   for(let k=0;k<10;k++){
+    const a=point(x,k,r),b=point(x,k+1,r),c=point(x,k,r*.53),d=point(x,k+1,r*.53);
+    quad(o,a,b,d,c,0x1c2022);
+    push(o,[c,d,[x,r,z]],0x8a9297);
+    quad(o,a,b,point(x-side*.23,k+1,r),point(x-side*.23,k,r),TYRE);
+   }
+  }
+ };
+ const trimVan=(o,h,front,back,roof)=>{
+  for(const side of [-1,1]){
+    // Beltline highlights, mirrors and rear corner trim remain in
+    // the shared instanced mesh, with no new draw calls along the forest.
+    box(o,side*(h+.016),1.06,back*.165,.026,.12,front*.67-back,0x384d60);
+    box(o,side*(h+.018),1.16,back*.165,.027,.038,front*.67-back,0xad8971);
+    box(o,side*(h+.08),1.47,front-.88,.19,.055,.08,TRIM);
+    box(o,side*(h+.18),1.53,front-.88,.10,.23,.12,TRIM);
+    box(o,side*(h-.05),1.27,back-.012,.06,1.4,.046,0x73787d);
+    box(o,side*(h+.012),.74,(front+back)*.5,.032,.114,front-back-.13,0x525c63);
+    box(o,side*(h-.21),.827,front+.026,.29,.128,.046,0xffeed1);
+    box(o,side*(h-.13),.85,back-.021,.17,.42,.045,0xae3d2a);
+    box(o,side*.58,roof+.07,-.75,.057,.14,1.6,0x596169);
+  }
+  for(let j=0;j<3;j++)box(o,0,.82+j*.071,front+.052,.80,.023,.027,0x828989);
+  box(o,0,1.07,back-.03,1.79,.082,.035,0x475a6d);
+  box(o,0,roof+.085,-.75,1.07,.17,1.05,0xc4ccc9);
+  box(o,0,.896,front+.02,.87,.216,.055,0x2c363d);
+  box(o,0,.665,back-.02,.48,.14,.055,0xc4c0aa);
+ };
 
  // 0 · panel van · 1 · alcove motorhome · 2 · caravan · 3 · high-roof camper
+ // Trackside figures use a small shared palette and instanced, tapered limbs.
+ const spectators=[0x384961,0xb84131,0xddd7c7,0x394538,0x29313b,0xd79e42].map((coat,id)=>{
+   const o=part(),skin=[0xe6ae89,0xb47e59,0xe4bb9d,0x99654a][id%4];
+   function section(x,y,z,w,d,X,Y,Z,W,D,color){
+     const ring=(u,v,h,a,b)=>Array.from({length:7},(_,i)=>[u+a*Math.cos(i*2*Math.PI/7),v,h+b*Math.sin(i*2*Math.PI/7)]);
+     const a=ring(x,y,z,w,d),b=ring(X,Y,Z,W,D);
+     for(let i=0;i<7;i++){let j=(i+1)%7;quad(o,a[i],b[i],b[j],a[j],color)}
+     for(let i=1;i<6;i++)push(o,[b[0],b[i+1],b[i]],color)
+   }
+   const pants=id%2?0x32363b:0x354660;
+   for(const sign of [-1,1]){
+     const foot=sign*(id%3===1?.15:.117);
+     section(foot,0,.045,.071,.143,foot,.102,.025,.074,.117,0x242422);
+     section(foot,.07,0,.069,.08,sign*.094,.87,0,.099,.123,pants);
+     const up=(id===1&&sign===1)||id===5;
+     section(sign*.19,1.365,0,.087,.112,sign*.274,up?1.56:1.10,.04,.066,.077,coat);
+     section(sign*.274,up?1.56:1.10,.04,.065,.073,sign*.26,up?1.80:.865,up?.148:.143,.045,.049,id%2?coat:skin);
+     section(sign*.26,up?1.78:.80,.14,.043,.055,sign*.26,up?1.88:.902,.14,.044,.051,skin);
+   }
+   section(0,.792,0,.193,.136,0,1.35,0,.235,.141,coat);
+   section(0,1.347,0,.234,.139,0,1.443,0,.104,.098,coat);
+   section(0,1.424,0,.082,.087,0,1.531,0,.079,.08,skin);
+   section(0,1.49,.019,.072,.085,0,1.652,.01,.108,.114,skin);
+   section(0,1.623,.003,.111,.119,0,1.716,.002,.085,.095,id%2?0x302921:coat);
+   if(id%2===0)box(o,0,1.638,.113,.192,.018,.125,coat);
+   return finish(o);
+ });
  const campers=[
   (()=>{const o=part(),h=.975;
    prism(o,[[-2.5,.36],[2.5,.36],[2.5,1.02],[2.18,1.34],[1.62,2.04],[-2.46,2.04],[-2.5,1.9]],h);
    sideGlass(o,h,1.42,-2.2,1.44,1.9);slope(o,2.18,1.34,1.62,2.04,h-.09);endGlass(o,-2.55,h-.2,1.2,1.86);
-   wheels(o,1.95,1.55,-1.5,.33);box(o,0,.44,2.53,1.86,.22,.1,TRIM);box(o,0,.44,-2.53,1.86,.22,.1,TRIM);
+   trimVan(o,h,2.5,-2.5,2.04);wheels(o,1.95,1.55,-1.5,.33);box(o,0,.44,2.53,1.86,.22,.1,TRIM);box(o,0,.44,-2.53,1.86,.22,.1,TRIM);
    return finish(o);})(),
   (()=>{const o=part(),h=1.15;
    prism(o,[[-3.3,.42],[3.3,.42],[3.3,1.08],[2.95,1.42],[2.72,1.46],[2.24,2.18],[2.62,2.24],[2.5,2.95],[-3.28,2.95],[-3.3,2.8]],h);
    sideGlass(o,h,-2.9,.4,1.72,2.42);sideGlass(o,h,1.5,2.2,1.5,2.02);slope(o,2.72,1.46,2.24,2.18,h-.1);endGlass(o,-3.35,h-.28,1.5,2.3);
-   wheels(o,2.3,2.1,-1.9,.36);box(o,0,.5,3.33,2.2,.24,.1,TRIM);awning(o,h,-2.6,.6,2.78,1.6);
+   trimVan(o,h,3.3,-3.3,2.95);wheels(o,2.3,2.1,-1.9,.36);box(o,0,.5,3.33,2.2,.24,.1,TRIM);awning(o,h,-2.6,.6,2.78,1.6);
    return finish(o);})(),
   (()=>{const o=part(),h=1.15;
    prism(o,[[-3.1,.45],[2.55,.45],[3.1,.95],[3.1,1.85],[2.55,2.6],[-3.0,2.6],[-3.1,2.42]],h);
@@ -63,7 +127,7 @@ const TracksideProps=(()=>{
   (()=>{const o=part(),h=1.03;
    prism(o,[[-2.85,.38],[2.85,.38],[2.85,1.08],[2.42,1.5],[1.92,2.55],[-2.8,2.55],[-2.85,2.4]],h);
    sideGlass(o,h,-1.9,-.6,1.62,2.18);sideGlass(o,h,.2,1.2,1.62,2.18);sideGlass(o,h,1.5,2.25,1.45,1.95);slope(o,2.42,1.5,1.92,2.55,h-.09);endGlass(o,-2.9,h-.25,1.3,2.0);
-   wheels(o,2.06,1.75,-1.7,.34);box(o,0,.46,2.88,2.0,.22,.1,TRIM);awning(o,h,-2.4,.8,2.5,1.5);
+   trimVan(o,h,2.85,-2.85,2.55);wheels(o,2.06,1.75,-1.7,.34);box(o,0,.46,2.88,2.0,.22,.1,TRIM);awning(o,h,-2.4,.8,2.5,1.5);
    return finish(o);})(),
  ];
  const vanLength=[5.0,6.6,6.2,5.7];
@@ -107,5 +171,5 @@ const TracksideProps=(()=>{
   }
  });
  tyreTex.wrapS=T.RepeatWrapping;
- return {campers,vanLength,vanPaint,horn,tyreStack,trolley,boardTex,boardUV,tyreTex,BOARDS};
+ return {spectators,campers,vanLength,vanPaint,horn,tyreStack,trolley,boardTex,boardUV,tyreTex,BOARDS};
 })();

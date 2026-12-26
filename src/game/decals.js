@@ -66,9 +66,9 @@ function trackDecals(scene){
  const C={white:'#e4e1d8',yellow:'#d3bd5a'};
  // Pit entry lettering and the speed roundel that precedes the limiter line.
  for(const s of [36,118,238])roadText(pit,s,0,3.4,1.9,(c,w,h)=>scrawl(c,w,h,'PIT',C.white,'block'),44);
- roadText(pit,Course.pitLead-29,0,2.7,2.7,(c,w,h)=>{const r=Math.min(w,h)/2;c.globalAlpha=.92;c.fillStyle='#f1efe6';c.beginPath();c.arc(w/2,h/2,r*.96,0,7);c.fill();
+ roadText(pit,Course.pitSpeedStart-29,0,2.7,2.7,(c,w,h)=>{const r=Math.min(w,h)/2;c.globalAlpha=.92;c.fillStyle='#f1efe6';c.beginPath();c.arc(w/2,h/2,r*.96,0,7);c.fill();
   c.fillStyle='#c3392b';c.beginPath();c.arc(w/2,h/2,r*.84,0,7);c.fill();c.fillStyle='#f1efe6';c.font='bold '+Math.round(r*1.05)+'px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('60',w/2,h*.54,r*1.45);},44);
- roadText(pit,Course.pitLead+10,0,3.0,1.7,(c,w,h)=>scrawl(c,w,h,'60',C.yellow,'block'),44);
+ roadText(pit,Course.pitSpeedStart+10,0,3.0,1.7,(c,w,h)=>scrawl(c,w,h,'60',C.yellow,'block'),44);
 
  // Yokohama boards stand on two steel posts behind the barrier and carry the
  // name of the section above the logo. One goes at each named corner.

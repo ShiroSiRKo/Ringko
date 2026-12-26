@@ -8,7 +8,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("Ringko: Green Hell")]
 [assembly: AssemblyProduct("Ringko: Green Hell — Nürburgring Time Trial")]
 [assembly: AssemblyDescription("Ringko: Green Hell — Nürburgring Time Trial")]
-[assembly: AssemblyVersion("0.41.0.0")]
+[assembly: AssemblyVersion("0.49.0.0")]
 class GameWindow : Form {
     WebView2 view = new WebView2();
     FormBorderStyle oldStyle;
@@ -18,6 +18,35 @@ class GameWindow : Form {
     Panel loading = new Panel();
     Label status = new Label();
     Button alternate = new Button();
+    // Fallback for a single XInput pad if WebView does not expose a motor.
+    [System.Runtime.InteropServices.DllImport("xinput1_4.dll")]
+    static extern uint XInputSetState(uint i,ref uint motors);
+    [System.Runtime.InteropServices.DllImport("xinput1_4.dll")]
+    static extern uint XInputGetState(uint i,out Pad state);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct Pad { public uint packet,buttons,left,right; }
+    Timer cutoff=new Timer{Interval=130};
+    uint activePad=4;
+    bool unavailable;
+    void StopMotor(){
+        cutoff.Stop();
+        if(activePad<4){uint zero=0;try{XInputSetState(activePad,ref zero);}catch{} activePad=4;}
+    }
+    void Rumble(string cmd){
+        if(unavailable||!ContainsFocus)return;
+        var parts=cmd.Substring(7).Split(',');
+        byte lo,hi;
+        if(parts.Length!=2||!byte.TryParse(parts[0],out lo)||!byte.TryParse(parts[1],out hi))return;
+        if(lo==0&&hi==0){StopMotor();return;}
+        try{
+            uint id=4;Pad state;
+            for(uint i=0;i<4;i++)if(XInputGetState(i,out state)==0){if(id<4){StopMotor();return;}id=i;}
+            if(id!=activePad)StopMotor();
+            if(id==4)return;
+            activePad=id;uint word=(uint)(lo*257)|((uint)(hi*257)<<16);
+            XInputSetState(id,ref word);cutoff.Stop();cutoff.Start();
+        }catch{unavailable=true;StopMotor();}
+    }
     Timer startup = new Timer();
     void ShowFallback(string message){
         startup.Stop();status.Text=message;alternate.Visible=true;loading.BringToFront();
@@ -27,8 +56,9 @@ class GameWindow : Form {
         catch(Exception ex){status.Text=ex.Message;}
     }
     GameWindow(){
+        cutoff.Tick+=delegate{StopMotor();};Deactivate+=delegate{StopMotor();};FormClosing+=delegate{StopMotor();};
         game=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"game");
-        Text="Ringko: Green Hell · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
+        Text="Ringko: Green Hell · v0.49 · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
         ClientSize=new Size(1366,768); MinimumSize=new Size(820,550);
         StartPosition=FormStartPosition.CenterScreen;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -58,11 +88,16 @@ class GameWindow : Form {
                 core.WebMessageReceived+=(s,e)=>{
                     if(!e.Source.StartsWith("https://ringko.local/",StringComparison.OrdinalIgnoreCase))return;
                     string command=e.TryGetWebMessageAsString();
+                    if(command.StartsWith("rumble:"))Rumble(command);
                     if(command=="fullscreen")ToggleScreen();
                     if(command=="ready"){startup.Stop();loading.Visible=false;view.Focus();}
                     if(command=="graphics-error")ShowFallback("WebView2 未能初始化三维画面，可使用浏览器启动。");
                 };
-                core.Navigate("https://ringko.local/index.html?v=gw88r4");
+                core.ProcessFailed+=(s,e)=>{
+                    if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited || e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited)
+                        ShowFallback("WebView2 渲染中断，可使用浏览器启动。");
+                };
+                core.Navigate("https://ringko.local/index.html?v=road46");
             }catch(Exception ex){ShowFallback("WebView2 启动失败。\n"+ex.Message);}
         };
     }

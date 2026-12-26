@@ -3,6 +3,18 @@
 const SurfaceFilms=(()=>{
  const T=THREE,tracks=['asphalt_track','aerial_asphalt_01'],ground=['grass_ground','gravel_floor','aerial_grass_rock'];
  const loader=new T.TextureLoader(),requests=new Map(),owners=new Set();
+ // Linear, mip-filtered, tiled noise. Its coordinates are metres along the
+ // track or horizontal world metres, so fine rubber does not swim with the car.
+ const granules=new Uint8Array(256*256);
+ let seed=0x11a8c9;
+ for(let i=0;i<granules.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  granules[i]=seed>>>24;
+ }
+ const grit=new T.DataTexture(granules,256,256,T.RedFormat);
+ grit.wrapS=grit.wrapT=T.RepeatWrapping;grit.generateMipmaps=true;
+ grit.minFilter=T.LinearMipmapLinearFilter;grit.magFilter=T.LinearFilter;
+ grit.anisotropy=4;grit.needsUpdate=true;
  const imprint=loader.load(ROAD_IMPRINT);imprint.anisotropy=8;
  const wall='concrete_wall_006',slots=['color','normal','rough'];
  const solid=new T.DataTexture(new Uint8Array([180,180,180,255]),1,1);
@@ -80,16 +92,17 @@ const SurfaceFilms=(()=>{
    mat.color.set(0xffffff);
    mat.onBeforeCompile=shader=>{
     shader.uniforms.imprintMap={value:imprint};
+    shader.uniforms.sunRoad={value:trackSun()};shader.uniforms.gritMap={value:grit};
     shader.vertexShader='attribute vec2 roadMetres;varying vec2 roadPos;attribute float roadOffset; attribute vec2 rubberLine; varying vec2 wear; varying float roadAcross; varying vec2 asphaltWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPos=roadMetres;wear=rubberLine;roadAcross=roadOffset;asphaltWorld=position.xz;');
-    shader.fragmentShader='uniform sampler2D imprintMap;varying vec2 roadPos;varying vec2 wear; varying float roadAcross; varying vec2 asphaltWorld;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    shader.fragmentShader='uniform sampler2D gritMap;uniform vec3 sunRoad;uniform sampler2D imprintMap;varying vec2 roadPos;varying vec2 wear; varying float roadAcross; varying vec2 asphaltWorld;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
      vec3 second=texture2D(map,mat2(.80,.60,-.60,.80)*vMapUv*.43+vec2(.37,.21)).rgb;
      vec3 grain=mix(diffuseColor.rgb,second,.33);
      float luminance=dot(grain,vec3(.2126,.7152,.0722));
      float across=roadAcross-wear.x,drift=.014*sin(asphaltWorld.x*.18+asphaltWorld.y*.16);
      float bed=exp(-across*across/.16);
      float lane=(abs(across+drift)-.14)/.085;float tracks=exp(-lane*lane);
-     float rubber=(.58*bed+.42*tracks)*wear.y;
-     diffuseColor.rgb=(vec3(luminance)*.85+grain*.15)*vec3(1.96,2.04,2.11)*(1.-.49*rubber);
+     float rubber=(.52*bed+.48*tracks)*wear.y;
+     diffuseColor.rgb=(vec3(luminance)*.85+grain*.15)*vec3(1.82,1.98,2.17)*(1.-.65*rubber);
      float row=mod(roadPos.x,25378.)*4.;
      vec2 atlasUV=vec2((floor(row/4092.)*144.+71.5+clamp(roadPos.y,-14.,14.)*5.)/3744.,1.-(2.5+mod(row,4092.))/4096.);
      // The atlas contains filtered wear and locally verified lettering in
@@ -106,12 +119,46 @@ const SurfaceFilms=(()=>{
      float streak=clamp((scrub-.033)*4.,-.11,.12);
      diffuseColor.rgb*=1.+stone+.10*edgeDust+streak*(.35+.82*wear.y);
      // Sky at grazing angles, with the strongest sheen on polished rubber.
-     float horizon=1.-clamp(abs(normalize(vViewPosition).y),0.,1.);
+
      vec3 sight=normalize(vViewPosition*mat3(viewMatrix));
-     float backlit=pow(max(0.,dot(-sight,normalize(vec3(.81,0.,.59)))),6.);
-     diffuseColor.rgb+=mix(vec3(.008,.010,.013),vec3(.072,.065,.053),backlit)*pow(horizon,5.5)*(1.+.52*rubber);
+     float horizon=1.-clamp(abs(sight.y),0.,1.);
+     float backlit=pow(max(0.,dot(-sight,normalize(vec3(sunRoad.x,.001,sunRoad.z)))),6.);
+     float distRoad=length(vViewPosition);
+     // Vary aggregate and repair strips in track coordinates. Fade subpixel seams.
+     float aggregate=texture2D(map,vec2(roadPos.x*.069,roadPos.y*.23)).r;
+     float fleck=clamp((aggregate-.034)*4.2,-.085,.135);
+     float seamDist=abs(roadPos.y+.83+.085*sin(roadPos.x*.032)+.22*sin(roadPos.x*.005));
+     float seamAA=max(.012,fwidth(seamDist)*.66);
+     float seal=(1.-smoothstep(.016,.016+seamAA,seamDist))*min(1.,.024/seamAA);
+     float repair=smoothstep(.51,.86,sin(roadPos.x*.053)+.34*sin(roadPos.x*.37))*(1.-smoothstep(.95,1.03,seamDist));
+     float edgeWear=visible*(1.-smoothstep(38.,160.,distRoad));
+     diffuseColor.rgb*=1.+fleck*(1.-smoothstep(12.,77.,distRoad))-
+       edgeWear*(.13*repair+.31*seal*smoothstep(-.6,.1,sin(roadPos.x*.018)))+.08*edgeDust;
+     // Vary the compound build-up across the racing line. The two contact
+     // bands spread with distance from the apex. Sealant follows the paving.
+     float bandNoise=texture2D(gritMap,roadPos*vec2(.14,6.5)/256.).r-.5;
+     float cuts=texture2D(gritMap,roadPos*vec2(.51,37.)/256.).r-.5;
+     float coarse=texture2D(gritMap,asphaltWorld*.0039).r-.5;
+     float cracks=texture2D(gritMap,asphaltWorld*.026).r-.5;
+     float shoulder=smoothstep(.64,.98,abs(roadAcross)+coarse*.096);
+     float driving=1.-smoothstep(.09,.51,abs(across+drift+bandNoise*.04));
+     float laydown=clamp((.21+.70*wear.y)*driving+tracks*.24,0.,1.);
+     float dust=texture2D(gritMap,asphaltWorld*.18).r;
+     float marbles=smoothstep(.79,.94,dust)*shoulder;
+     float patina=(.24*coarse+.21*cracks+clamp((luminance-.04)*4.,-.20,.26));
+     float grooves=(.25*bandNoise+.32*cuts)*(.24+laydown);
+     float cut=abs(roadPos.y+1.96+.023*coarse+.009*cracks);
+     float joint=(1.-smoothstep(.012,.024+fwidth(cut),cut))*min(1.,.035/max(.001,fwidth(cut)));
+     float closeup=1.-smoothstep(22.,118.,distRoad);
+     float irregular=smoothstep(-.51,.54,bandNoise+.35*sin(roadPos.x*.257));
+     diffuseColor.rgb*=vec3(.91,.97,1.)*(1.-.32*laydown+grooves+
+        closeup*(patina-.6*marbles-.50*joint*irregular)-.14*shoulder);
+     diffuseColor.rgb=max(vec3(.007),diffuseColor.rgb);
+     diffuseColor.rgb+=vec3(.027,.018,.009)*shoulder*(1.+coarse);
+
+     diffuseColor.rgb+=mix(vec3(.009,.014,.021),vec3(.070,.057,.043),backlit)*pow(horizon,5.5)*(1.+.38*rubber);
     `);
-    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+.02-.18*rubber+.05*edgeDust,.46,.96);");
+    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+.06-.21*rubber-.105*laydown+.15*bandNoise+.065*edgeDust-.12*repair*edgeWear+.25*fleck,.425,.96);");
    };
   }
   const o={name:tracks[type-1],mat};owners.add(o);apply(o);return mat;
@@ -209,7 +256,7 @@ const SurfaceFilms=(()=>{
     if(detail>.001){
     vec3 blades=texture2D(color0,grassUV).rgb,pebbles=texture2D(color1,gravelUV).rgb,soil=texture2D(color2,soilUV).rgb;
     vec3 paving=texture2D(apronMap,worldXZ/4.2).rgb;
-    vec3 grassTone=vec3(.74,.95,.78),gravelTone=vec3(.97,.98,.94);
+    vec3 grassTone=vec3(.61,.91,.71),gravelTone=vec3(.97,.98,.94);
     float macro=dot(aerial,vec3(.2126,.7152,.0722));
     float variation=mix(mix(.42,1.15,smoothstep(.012,.24,macro)),mix(.94,1.13,edge.g),changed*.74);
     vec3 nearColour=(blades*grassTone*weights.x+pebbles*gravelTone*weights.y+soil*vec3(.76,1.04,1.1)*weights.z+paving*paved)*variation;
@@ -234,7 +281,17 @@ const SurfaceFilms=(()=>{
     nearColour=mix(nearColour,apron,verified*paved*.72);
     float patchTone=clamp((macro-.16)*.75,-.14,.14)+.11*(plantMix-.5);
     nearColour*=1.+weights.x*(patchTone-.117+.092*sin(dot(worldXZ,vec2(.38,.49)))+.085*sin(dot(worldXZ,vec2(-.75,.52))));
-    diffuseColor.rgb=mix(aerial,nearColour,detail*max(changed,mix(.68,.95,max(confidence,wooded))));
+    // Uneven cut, darker wet ground and exposed yellow tips. Use existing
+    // samplers to stay within the 16 texture-unit budget.
+    float turfPatch=texture2D(color0,worldXZ*.021).g;
+    float tufts=texture2D(color0,worldXZ*.28).g;
+    float stems=texture2D(color0,worldXZ*1.82).g;
+    float damp=clamp((turfPatch-.12)*4.,-.48,.39);
+    float bladesTone=clamp((tufts+stems-.24)*1.9,-.32,.39);
+    float turf=clamp(weights.x*(1.-wooded*.62),0.,1.);
+    nearColour*=mix(vec3(1.),vec3(.79,.90,.80)*(1.+damp+bladesTone),turf);
+    nearColour+=vec3(.069,.047,.009)*turf*smoothstep(.15,.30,tufts+turfPatch*.35);
+    diffuseColor.rgb=mix(aerial,nearColour,detail*max(changed,mix(.73,.97,max(confidence,wooded))));
     }
    `);
    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>

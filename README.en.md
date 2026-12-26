@@ -4,28 +4,21 @@
 
 # Ringko · Green Hell
 
-**v0.41** / Windows x64 / Offline time trial / Keyboard or standard gamepad / English & Chinese
+**v0.49** / Windows x64 / Offline time trial / Keyboard or standard gamepad / English & Chinese
 
 Pick a GT3 and take on the **25.378 km** lap linking the Nürburgring GP circuit and the Nordschleife. If a friend beats you by two seconds, trade lap codes, put their time on your HUD and find out which of the nine sectors made the difference.
 
-## Screenshots
+**New in v0.49**　Improved BMW acceleration and front grip, revised track edges at five corners and added eight crossing speeds to lap details. Lap times are recorded separately from older versions.
 
-[![Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.webp)](docs/screenshots/amg-track.webp)
+## Gameplay screenshots
 
-<table>
-<tr>
-<td width="50%" align="center" valign="top">
-<a href="docs/screenshots/porsche-cockpit.webp"><img width="100%" src="docs/screenshots/porsche-cockpit.webp" alt="Porsche #911 · Cockpit"></a><br>
-Porsche #911 · Cockpit
-</td>
-<td width="50%" align="center" valign="top">
-<a href="docs/screenshots/amg-garage.webp"><img width="100%" src="docs/screenshots/amg-garage.webp" alt="Mercedes-AMG #3 · Garage"></a><br>
-Mercedes-AMG #3 · Garage
-</td>
-</tr>
-</table>
+[![Flying start](docs/screenshots/v049-flying.jpg)](docs/screenshots/v049-flying.jpg)
 
-**[View all 8 screenshots →](docs/screenshots.md)**
+| Garage | Pit lane |
+| --- | --- |
+| [![Garage](docs/screenshots/v049-garage.jpg)](docs/screenshots/v049-garage.jpg) | [![Pit lane](docs/screenshots/v049-pit.jpg)](docs/screenshots/v049-pit.jpg) |
+
+**[View all screenshots →](docs/screenshots.md)**
 
 ## Your first lap
 
@@ -33,7 +26,7 @@ Mercedes-AMG #3 · Garage
 2. Extract the entire ZIP into a fresh folder. Keep `Ringko.exe` beside the `game` folder and double-click it. The Windows launcher requires [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section). No game account or internet connection is needed to drive.
 3. Start with **Flying start** and the automatic gearbox. Cross the line in the race direction to start the clock. From the **Pit lane**, observe the 60 km/h limit and pass the checkpoints in order on your out lap.
 
-The v0.41 download is about 198 MiB. Extracted files use about 292 MiB, plus space for saves and cache. On the banner map, the orange square marks the start/finish line. Eight green timing gates divide the lap into nine sectors.
+The v0.49 download is about 237 MiB. Extracted files use about 343 MiB, plus space for saves and cache. On the banner map, the orange square marks the start/finish line. Eight green timing gates divide the lap into nine sectors.
 
 ## Garage
 
@@ -41,9 +34,9 @@ The v0.41 download is about 198 MiB. Extracted files use about 292 MiB, plus spa
 | --- | --- | --- |
 | #3 | Mercedes-AMG GT3 | 6.2 L V8 |
 | #911 | Porsche 911 GT3 R | 4.2 L flat-six |
-| #1 | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.webp) | 3.0 L twin-turbo inline-six |
+| #1 | [BMW M4 GT3 EVO](docs/screenshots.md) | 3.0 L twin-turbo inline-six |
 
-Each car has its own gearing, shift points and engine sound. A fourth car is hidden in the garage.
+Each car has its own gearing, shift points and engine sound.
 
 ## Controls
 
@@ -67,6 +60,8 @@ Go to **Settings → Laps → Lap codes**, select a completed lap and choose **C
 
 Codes carry the car number, lap status, total time and splits. Imported results are unverified and never count as personal bests.
 
+If the desktop launcher fails, open `game/index.html` in Chrome. Browser and desktop profiles are separate.
+
 <details>
 <summary><strong>Troubleshooting and saves</strong></summary>
 
@@ -80,7 +75,7 @@ Codes carry the car number, lap status, total time and splits. Imported results 
 <details>
 <summary><strong>Source and credits</strong></summary>
 
-This repository contains selected [JavaScript and Three.js game code](src/game) and the [C# WebView2 launcher](src/launcher/Launcher.cs). Full assets and SDK binaries are omitted. No separate open-source license has been granted for original project code. See [third-party notices](src/NOTICE.md) and the asset credits in `game/资源来源与署名.md` in the Windows ZIP.
+This repository contains selected [JavaScript and Three.js game code](src/game) and the [C# WebView2 launcher](src/launcher/Launcher.cs). Full assets and SDK binaries are omitted. No separate open-source license has been granted for original project code. See [third-party notices](src/NOTICE.md) and the asset credits in `资源来源与署名.md` in the Windows ZIP.
 
 The banner uses the in-game centreline and timing gates. Map data by [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), resampled and smoothed for the game, under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 

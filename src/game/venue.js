@@ -101,7 +101,8 @@ function buildGrandPrix(scene,quad,item){
  const displayMat=new T.MeshBasicMaterial({map:display,color:0xb1b9ad,toneMapped:false});
  let displayKey='';
  function printScreen(car){
-  const key=car.inPit?'pit':car.armed?'ready':car.lap?'lap':'free';
+  const limited=car.inPit&&Course.pitLimited(car.s);
+  const key=car.inPit?(limited?'limited':'pit'):car.armed?'ready':car.lap?'lap':'free';
   const t=car.lap?Math.floor(car.clock):0,id=key+':'+t;
   if(id===displayKey)return;displayKey=id;
   pixels.fillStyle='#13212a';pixels.fillRect(0,0,768,384);
@@ -110,7 +111,7 @@ function buildGrandPrix(scene,quad,item){
   pixels.font='italic bold 48px Arial';pixels.fillStyle='#f1eee2';pixels.fillText('ADAC RAVENOL 24h',35,57);
   pixels.font='bold 40px Arial';pixels.fillText(car.inPit?'PIT LANE':car.armed?'FLYING START':car.lap?'LAP '+car.lap:'TRACK OPEN',37,168);
   pixels.font='bold 79px Consolas';pixels.fillStyle='#c1e1c2';
-  pixels.fillText(car.inPit?'60  KM/H':car.lap?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):'--:--',37,270);
+  pixels.fillText(car.inPit?(limited?'60  KM/H':car.s<Course.pitSpeedStart?'PIT IN':'PIT OUT'):car.lap?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):'--:--',37,270);
   pixels.font='bold 23px Arial';pixels.fillStyle='#94a6ab';pixels.fillText('NÜRBURGRING  ·  GP / NORDSCHLEIFE',38,336);
   for(let y=0;y<384;y+=4){pixels.fillStyle='rgba(0,0,0,.11)';pixels.fillRect(0,y,768,1);}
   display.needsUpdate=true;
@@ -132,6 +133,7 @@ function buildGrandPrix(scene,quad,item){
  const at=(d,y,back=0)=>[p.x+p.tz*d-p.tx*back,p.h+y,-p.z+p.tx*d+p.tz*back];
  const lenses=[];
  for(const center of [-4.50,0,4.50]){
+  for(const t of [-.71,.71])beam('venueFrame',at(center+t,top-1.03,3.80),at(center+t,top-.05,2.82),.09,steel);
   const w=1.90;item('venueFrame',cube,0x202426,at(center,top-1.02,3.80),[w,.62,.35],p.yaw);
   for(let j=0;j<5;j++){
    const cx=center+(j-2)*.329;
@@ -193,6 +195,14 @@ function buildGrandPrix(scene,quad,item){
  for(let i=4;i<GARAGE_BAYS.length-3;i++){
   const [x,z,h,yaw,w]=GARAGE_BAYS[i],sn=Math.sin(yaw),cs=Math.cos(yaw);
   const at=(t,y,d)=>[x+sn*t-cs*d,h+y,-z-cs*t-sn*d];
+  if(i>=6&&i%3!==0){
+   for(let j=0;j<1+i%3;j++){
+    const t=(i%2?1:-1)*(1.1-.63*j),pt=at(t,0,2.7+.58*j);
+    const y=Ground.heightAt(pt[0],-pt[2]);if(Number.isFinite(y))pt[1]=y;
+    const model=[0,2,3,4][(i+j)%4];
+    item('fan'+model,TracksideProps.spectators[model],0xffffff,pt,[1,1+.025*j,1],yaw+1.57+.28*j);
+   }
+  }
   const deck=7.21,depth=1.46,low=-.13,high=depth,half=w*.501;
   const row=(id,y,c)=>quad(id,at(-half,y,low),at(half,y,low),at(half,y,high),at(-half,y,high),c);
   row('bleachers',deck,0x929795);row('bleachers',deck-.22,0x7b8282);

@@ -4,8 +4,8 @@ function createRenderer(canvas){
  return r;
 }
 function illumination(scene,showroom=false){
- const T=THREE;scene.add(new T.HemisphereLight(showroom?0xe4eeff:0xc4dcff,showroom?0x687482:0x666d62,showroom?1.12:.88));
- const sun=new T.DirectionalLight(showroom?0xffffff:0xfff1dc,showroom?2.42:2.92);
+ const T=THREE;scene.add(new T.HemisphereLight(showroom?0xe4eeff:0xc2dcff,showroom?0x687482:0x666d62,showroom?1.12:.82));
+ const sun=new T.DirectionalLight(showroom?0xffffff:0xffecd4,showroom?2.42:4.24);
  sun.position.set(-220,390,190);scene.add(sun);
  if(!showroom){sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-78,right:78,top:78,bottom:-78,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.000125;sun.shadow.normalBias=.027;scene.add(sun.target);scene.userData.sun=sun;}
  if(showroom){const rim=new T.DirectionalLight(0xc3daff,2.25);rim.position.set(4,3,-3);scene.add(rim);}
@@ -82,8 +82,32 @@ function facadeRelief(canvas){
  return {normalMap,roughnessMap};
 }
 function makePitFacade(){
- const canvas=document.createElement('canvas');canvas.width=512;canvas.height=640;
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=1024;
  const c=canvas.getContext('2d'),rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+ // Preserve the surveyed door height. The upper facade reaches ~14 m
+ // above pit level, well beyond the old 9 m texture's clamped top pixel.
+ const extension=384;
+ rect(0,0,512,extension,'#777f83');
+ for(let j=0;j<extension;j+=9){
+   rect(0,j,512,2,'#616a70');rect(0,j+2,512,1,'#949b9d');
+ }
+ for(let x=0;x<512;x+=128){
+   rect(x,0,2,extension,'#464e53');rect(x+2,0,3,extension,'#aab2b3');
+ }
+ rect(0,31,512,7,'#42494e');rect(0,38,512,6,'#b3bab9');
+ rect(0,94,512,17,'#434e54');rect(0,111,512,190,'#1e282e');
+ for(let x=0;x<512;x+=64){
+   const glass=c.createLinearGradient(0,114,0,294);
+   glass.addColorStop(0,'#27323a');glass.addColorStop(.20,'#465866');
+   glass.addColorStop(.43,'#657782');glass.addColorStop(.46,'#3a4c55');glass.addColorStop(1,'#253238');
+   rect(x+3,116,58,178,glass);
+   rect(x+3,142,58,3,'#222d36');rect(x+4,147,2,144,'#71848b');
+   rect(x,114,2,181,'#68777b');
+ }
+ rect(0,295,512,5,'#72818a');rect(0,300,512,12,'#313942');
+ rect(0,312,512,7,'#bcc0be');rect(0,319,512,9,'#474f54');
+ rect(0,369,512,12,'#353d43');rect(0,381,512,3,'#b6bcbb');
+ c.translate(0,extension);
  rect(0,0,512,640,'#9da3a4');
  for(let y=0;y<640;y+=12){rect(0,y,512,1,'#879091');rect(0,y+1,512,1,'#b5babc');}
  rect(0,80,512,152,'#3e494e');
@@ -97,7 +121,7 @@ function makePitFacade(){
  material.normalScale.set(.20,.20);return material;
 }
 async function makeWorld(progress){
- const T=THREE,s=new T.Scene();illumination(s);s.fog=new T.Fog(0xafc2d4,24,1780);drawEifelHills(s);
+ const T=THREE,s=new T.Scene();illumination(s);s.fog=new T.Fog(0xadc4d9,12,1190);drawEifelHills(s);
  const bytes=Uint8Array.from(atob(SKY_HDR),ch=>ch.charCodeAt(0));
  const data=new RaceHDR().setDataType(T.HalfFloatType).parse(bytes.buffer);
  const daylight=new T.DataTexture(data.data,data.width,data.height,T.RGBAFormat,T.HalfFloatType);
@@ -108,7 +132,7 @@ async function makeWorld(progress){
  // The panorama is already soft. At the atan wrap the implicit LOD jumps
  // to the coarsest mip for a column of pixels, making a dashed bright seam.
  skyMap.minFilter=T.LinearFilter;skyMap.generateMipmaps=false;
- const skyMat=new T.ShaderMaterial({uniforms:{skyGain:{value:1},panorama:{value:skyMap},sunDir:{value:new T.Vector3(...SKY_SUN).normalize()}},side:T.BackSide,depthWrite:false,toneMapped:false,
+ const skyMat=new T.ShaderMaterial({uniforms:{skyGain:{value:1},panorama:{value:skyMap},sunDir:{value:trackSun().normalize()}},side:T.BackSide,depthWrite:false,toneMapped:false,
   vertexShader:'varying vec3 sight;void main(){sight=position;vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=clip.xyww;}',
   fragmentShader:`
    uniform float skyGain;uniform sampler2D panorama;uniform vec3 sunDir;
@@ -116,27 +140,30 @@ async function makeWorld(progress){
    void main(){
     vec3 d=normalize(sight);
     float altitude=asin(clamp(d.y,-1.,1.));
-    vec2 uv=vec2(atan(d.z,d.x)*.159154943+.5,altitude*.318309886+.5);
+    vec2 uv=vec2(atan(d.z,d.x)*.159154943+.5,(altitude+.446*smoothstep(.0,.576,altitude)*(1.-smoothstep(.58,1.57,altitude)))*.318309886+.5);
     vec3 skySample=texture2D(panorama,uv).rgb;
     // Panoramic LDR source is decoded to linear. Retain the cloud detail.
     float sunFacing=max(0.,dot(d,sunDir));
     float blue=smoothstep(.018,.25,skySample.b-skySample.r);
-    vec3 lightSky=skySample*mix(vec3(1.16,1.19,1.22),vec3(.86,1.18,1.46),blue);
-    vec3 horizon=vec3(.56,.665,.775);
-    vec3 radiance=mix(horizon,lightSky,smoothstep(.048,.215,altitude));
-    radiance+=vec3(.155,.125,.085)*pow(sunFacing,5.);
-    radiance+=vec3(.48,.39,.26)*pow(sunFacing,110.);
+    float gap=clamp(blue*.90+smoothstep(.04,.58,altitude)*.32,0.,1.);
+    vec3 blueSky=mix(vec3(.29,.54,.91),vec3(.046,.21,.56),smoothstep(.03,.61,altitude));
+    vec3 cloud=pow(max(skySample,vec3(.001)),vec3(1.46))*vec3(1.94,1.91,1.87);
+    vec3 lightSky=mix(cloud,blueSky,gap*.94);
+    vec3 horizon=vec3(.56,.70,.84);
+    vec3 radiance=mix(horizon,lightSky,smoothstep(.006,.22,altitude));
+    radiance+=vec3(.28,.21,.12)*pow(sunFacing,5.);
+    radiance+=vec3(1.36,.93,.48)*pow(sunFacing,110.);
     // Apply one shoulder to luminance so that bright clouds keep their hue.
-    radiance*=.735*skyGain;
+    radiance*=.84*skyGain;
     float y=max(max(radiance.r,radiance.g),radiance.b);
-    float over=max(0.,y-.59);
-    radiance*=(min(y,.59)+over/(1.+over*2.9))/max(y,.0001);
+    float over=max(0.,y-.69);
+    radiance*=(min(y,.69)+over/(1.+over*3.3))/max(y,.0001);
     radiance+=vec3(5.0,4.3,3.25)*smoothstep(.99965,.99998,sunFacing);
     gl_FragColor=vec4(radiance,1.);
     #include <colorspace_fragment>
    }`});
  const sky=new T.Mesh(new T.SphereGeometry(10,48,24),skyMat);sky.frustumCulled=false;sky.renderOrder=-100;s.add(sky);
- const lightOffset=new T.Vector3(...SKY_SUN);
+ const lightOffset=trackSun();
  
  const {road,pit}=Course,locate=Ground.onPath,gr=COURSE_DATA.ground,[gx,gz,gs,nx,nz,values]=gr;
  const terrainMap=new T.TextureLoader().load(GROUND_IMAGE);terrainMap.colorSpace=T.SRGBColorSpace;terrainMap.anisotropy=12;
@@ -234,7 +261,8 @@ async function makeWorld(progress){
    for(let i=0;i<beams;i++)for(let j=1;j<railSection.length;j++){
     const [lo,x0]=railSection[j-1],[hi,x1]=railSection[j],base=i*.335;
     quad(id,frame(f,side*x0,lo+base),frame(f,side*x1,hi+base),
-     frame(g,side*x1,hi+base),frame(g,side*x0,lo+base),colour);
+     frame(g,side*x1,hi+base),frame(g,side*x0,lo+base),colour,
+     id==='rail'?[[f,lo-.23],[f,hi-.23],[g,hi-.23],[g,lo-.23]]:null);
    }
   }
  }
@@ -273,7 +301,12 @@ async function makeWorld(progress){
      const {a,b,side,wall}=rail;
      const profile=railProfiles.get(path)[side<0?0:1],vertical=f=>profile.height(i,f);
      const frame=railFrame(p,q,a,b,vertical);
-     if(wall){
+     // The collision line behind the pit boxes is a low service
+     // plinth. A full-height Armco here used to run through every trolley.
+     if(side>0&&p.s>=447&&p.s<=754){
+      blockFace(frame,side,.21,'pitWall',0x777d7b);
+      make('paint',a-.18,a-.06,b-.18,b-.06,.027,.027,0xdbd9cf);
+     }else if(wall){
       blockFace(frame,side,1.06,'pitWall',0xb8b9b3);
       if(i===Course.pitWallStart)quad('pitWall',frame(0,0,-.09),frame(0,0,1.06),frame(0,-.42,1.06),frame(0,-.42,-.09),0xb8b9b3);
      }else{
@@ -302,18 +335,13 @@ async function makeWorld(progress){
       };
       quad('paint',edge(p,main,.19),edge(p,main,.055),edge(q,next,.055),edge(q,next,.19),0xdcdad3);
      }
-    }else if(side!==1||dale<263||dale>=Course.exit||q.s>Course.exit){
+    }else if(side!==1||dale<Course.exitStripeStart||dale>=Course.exit||q.s>Course.exit){
      const mouth=side===1&&dale>=Course.pitMouth[0]&&dale<Course.pitMouth[1];
      if(mouth){
       const half=road.at(dale+path.step*.48);
       quad('paint',locate(p,p.w-.19,.019),locate(p,p.w-.055,.019),
        locate(half,half.w-.055,.019),locate(half,half.w-.19,.019),0xe0ddd3);
-     }else if(side>0&&dale>=245&&dale<263){
-      const end=road.at(Math.min(dale+path.step,263));
-      const halfWidth=st=>.0675*smooth(clamp((263-st)/17,0,1));
-      const edge=(node,st,dir)=>locate(node,node.w-.1225+dir*halfWidth(st),.021);
-      quad('paint',edge(p,dale,-1),edge(p,dale,1),edge(end,end.station,1),edge(end,end.station,-1),0xdcdad3);
-     }else if(side>0&&dale< Course.exit&&q.s>Course.exit&&dale>263){
+     }else if(side>0&&dale< Course.exit&&q.s>Course.exit&&dale>Course.exitStripeStart){
       const start=road.at(Course.exit);
       quad('paint',locate(start,start.w-.19,.021),locate(start,start.w-.055,.021),
        locate(q,q.w-.055,.021),locate(q,q.w-.19,.021),0xdcdad3);
@@ -367,7 +395,7 @@ async function makeWorld(progress){
       quad('bridge',outer,down(outer,I),down(next,J),next,0xffffff);
      }
      if(Course.hasRail(dale,side)){
-      const {face,fence,beams}=Course.barrierStyle(dale,side);
+      const {face,fence,beams,cover}=Course.barrierStyle(dale,side);
       const apexWall=face==='apexWall';
       const concrete=face==='wall'||face==='parapet'||apexWall,tyres=face==='tyres',painted=face==='paint';
       const back=tyres?.58:0,top=concrete?1.03:beams===3?1.24:.91;
@@ -376,7 +404,16 @@ async function makeWorld(progress){
       const frame=railFrame(p,q,max,MAX,vertical);
       const a=-side*.045;
       const colour=(Math.floor(dale/4.99)%2)?0xad4236:0xdcd8cd;
-      if(concrete){
+      if(cover){
+       // The visible cover's leading surface matches the collision plane.
+       const pad=railFrame(p,q,max+a,MAX+a,vertical);
+       blockFace(pad,side,.99,'wallPaint',colour);
+       for(const end of [0,1]){
+        quad('wallPaint',pad(end,0,-.06),pad(end,0,.99),pad(end,side*.42,.99),pad(end,side*.42,-.06),colour);
+       }
+       quad('wallPaint',pad(0,-side*.004,.03),pad(1,-side*.004,.03),pad(1,-side*.004,.115),pad(0,-side*.004,.115),0x373a37);
+       const start=pad(0,0,0);NaturalLight.stamp(start[0],start[2],3.7,85);
+      }else if(concrete){
        const wall=railFrame(p,q,max+a,MAX+a,vertical);
        blockFace(wall,side,top,'bridge',0xffffff);
        if(apexWall){
@@ -398,8 +435,18 @@ async function makeWorld(progress){
          0xffffff,[[u,1],[v,1],[v,.55],[u,.55]]);
        }
       }
+      // Orange impact cover at the marshal access beside the right-hand bend.
+      if(side===1&&dale>11827&&dale<11832){
+       const pad=(t,d,y)=>frame(t,d*side,y);
+       for(let j=0;j<3;j++){
+        const h=j*.305;
+        quad('wallPaint',pad(.25,-.055,h),pad(.68,-.055,h),pad(.68,-.055,h+.29),pad(.25,-.055,h+.29),0xd34b21);
+       }
+       quad('wallPaint',pad(.25,-.055,0),pad(.25,-.055,.91),pad(.25,.2,.91),pad(.25,.2,0),0xb53913);
+       quad('wallPaint',pad(.25,-.055,.91),pad(.68,-.055,.91),pad(.68,.2,.91),pad(.25,.2,.91),0xe7652c);
+      }
       const lat=side*(.18+back);
-      if(!concrete||fence)railPost(frame,lat,h-.03,p.yaw,0x626d70,.095,.12);
+      if(!concrete||fence)railPost(frame,cover?side*.33:lat,h-.03,p.yaw,0x626d70,.095,.12);
       if(fence){
        const mid=top+1.52;
        const above=(f,offset,up)=>frame(f,offset+lat,up);
@@ -534,86 +581,36 @@ async function makeWorld(progress){
  const plates=document.createElement('canvas');plates.width=2048;plates.height=1024;
  const ink=plates.getContext('2d');ink.textAlign='center';ink.textBaseline='middle';
  for(const [i,[x,z,h,yaw,width]] of GARAGE_BAYS.entries()){
+  if(i<4||i>42)continue;
   const sn=Math.sin(yaw),cs=Math.cos(yaw),pos=(along,up,out)=>[x+sn*along-cs*out,h+up,-z-cs*along-sn*out];
   const frame=(t,y,out,w,h,d,col)=>item('pitFrame',cube,col,pos(t,y,out),[d,h,w],yaw);
-  const half=width*.5,uv=[[0,0],[0,1.43],[2.7,1.43],[2.7,0]];
-  quad('bayDoor',pos(-half,.06,.11),pos(-half,3.86,.11),pos(half,3.86,.11),pos(half,.06,.11),0xffffff,uv);
-  for(const edge of [-half+.06,half-.06])frame(edge,2.03,.20,.105,4.06,.24,0x7b8385);
-  frame(0,4.08,.49,width+.12,.20,1.04,0x8b9496);
+  const half=width*.5;
   quad('bayGlass',pos(-half,4.57,.075),pos(-half,6.87,.075),pos(half,6.87,.075),pos(half,4.57,.075),0xffffff);
   for(let j=0;j<=5;j++)frame(-half+width*j/5,5.72,.12,.050,2.36,.075,0x404749);
   frame(0,5.16,.115,width,.046,.065,0x444c50);
   const cc=i%8,rr=Math.floor(i/8),u=cc/8,v=1-(rr+1)/8;
+  const bay=pitBoxNumber(i);if(!bay)continue;
   ink.fillStyle='#263139';ink.fillRect(cc*256,rr*128,256,128);ink.fillStyle='#efb64f';ink.fillRect(cc*256,rr*128,13,128);
-  ink.fillStyle='#f0f1ea';ink.font='bold 94px Arial';ink.fillText(String(i+1).padStart(2,'0'),cc*256+135,rr*128+66);
-  quad('bayPlate',pos(-half+.14,3.99,1.03),pos(-half+.14,4.39,1.03),pos(-half+.94,4.39,1.03),pos(-half+.94,3.99,1.03),0xffffff,[[u,v],[u,v+.125],[u+.125,v+.125],[u+.125,v]]);
+  ink.fillStyle='#f0f1ea';ink.font='bold 94px Arial';ink.fillText(String(bay).padStart(2,'0'),cc*256+135,rr*128+66);
+  quad('bayPlate',pos(-half+.14,4.11,1.52),pos(-half+.14,4.51,1.52),pos(-half+.94,4.51,1.52),pos(-half+.94,4.11,1.52),0xffffff,[[u+.125,v],[u+.125,v+.125],[u,v+.125],[u,v]]);
  }
  const atlas=new T.CanvasTexture(plates);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8;
  const bayPlate=new T.MeshLambertMaterial({map:atlas,side:T.DoubleSide});
  const bayGlass=new T.MeshStandardMaterial({color:0x82929c,metalness:.77,roughness:.19,envMapIntensity:.80,side:T.DoubleSide});
  const maps=PIT_SHUTTER.map((uri,i)=>{const map=new T.TextureLoader().load(uri);map.colorSpace=i?T.NoColorSpace:T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8;return map;});
  const bayDoor=new T.MeshStandardMaterial({map:maps[0],normalMap:maps[1],roughnessMap:maps[2],normalScale:new T.Vector2(.65,.65),roughness:.80,metalness:.28,side:T.DoubleSide});
- // Pit lane dressing. The garages read as a row of boxes without it: awnings
- // over the doors, tyre stacks and trolleys in the working lane, signalling
- // boards on the pit wall, a gantry over the lane and the race control tower
- // at the head of the building.
- {
-  const lane=Course.pit,pts=lane.pts;
-  const put=(geo,material,p)=>{const o=new T.Mesh(geo,material);o.position.set(...p);s.add(o);return o;};
-  const stationOf=(x,z)=>{let best=Infinity,bi=0;for(let i=0;i<pts.length;i++){const d=(pts[i].x-x)**2+(pts[i].z-z)**2;if(d<best){best=d;bi=i}}return bi*lane.step;};
-  const DOOR=12.9;
-  GARAGE_BAYS.forEach(([x,z,h,yaw,width],i)=>{
-   const s=stationOf(x,z);if(s<Course.pitLead+6)return;
-   const p=lane.at(s),A=(al,dd,up)=>locate(lane.at(s+al),dd,up),edge=DOOR-3.6;
-   quad('awning',A(-width*.5,DOOR,4.28),A(width*.5,DOOR,4.28),A(width*.5,edge,3.52),A(-width*.5,edge,3.52),0xe6e3da);
-   for(const al of [-width*.5+.12,width*.5-.12])item('awningPole',cube,0x8b9194,A(al,edge,1.76),[.07,3.52,.07],p.yaw);
-   item('pitTyres',TracksideProps.tyreStack,0x17181a,A(width*.32,DOOR-1.1,0),[1,1,1],p.yaw);
-   item('pitTyres',TracksideProps.tyreStack,0x17181a,A(width*.32+.8,DOOR-1.1,0),[1,1,1],p.yaw+.4);
-   item('pitTrolley',TracksideProps.trolley,i%3?0xa8aeb1:0xc8443a,A(-width*.28,DOOR-2.2,0),[1,1,1],p.yaw);
-   if(i%4===1){
-    const cart=A(0,DOOR-3.65,.74);
-    item('pitStand',cube,0x384149,cart,[.70,1.48,1.62],p.yaw);
-    for(const gap of [-.52,.52])item('pitStand',cube,0xb6b7a9,A(gap,DOOR-3.66,.16),[.38,.11,.15],p.yaw);
-    item('pitMonitor',cube,0x344b58,A(0,DOOR-3.65,1.61),[.23,.27,.74],p.yaw);
-   }
-   // Door fronts and stopping boxes are on the apron beyond the fast lane.
-   if(i%3===0){
-    const sign=put(new T.PlaneGeometry(Math.min(width*.88,5.5),.58),
-      Gfx.textMat('HAZET  ·  BOX '+String(i+1).padStart(2,'0'),'#1b4468','#f1eee4','bold 46px Arial',512,72),A(0,DOOR-.24,4.38));
-    sign.rotation.y=-p.yaw-Math.PI/2;sign.material.side=T.DoubleSide;sign.receiveShadow=true;
-   }
-   for(const al of [-width*.33,width*.33]){
-    const d0=6.1,d1=Math.max(d0+.01,Math.min(DOOR-3.52,8.2));
-    quad('paint',A(al-.057,d0,.042),A(al+.057,d0,.042),A(al+.057,d1,.042),A(al-.057,d1,.042),0xc5b66d);
-   }
-   if(i%3===1){
-    item('pitFuelCabinet',cube,0x8c2926,A(-width*.31,DOOR-.96,.69),[.55,1.38,.78],p.yaw);
-    item('pitExtinguisher',cube,0x993a30,A(width*.44,DOOR-.86,.35),[.22,.69,.22],p.yaw);
-   }
-  });
-  // Gantry across the lane at the head of the working area.
-  {
-   const s=Course.pitLead+18,p=lane.at(s),a=-5.1,b=DOOR+1.2,top=6.6;
-   for(const d of [a,b])item('gantry',cube,0x2b3034,locate(p,d,top*.5),[.36,top,.36],p.yaw);
-   item('gantry',cube,0x2b3034,locate(p,(a+b)*.5,top-.25),[b-a,.5,.6],p.yaw);
-   const banner=put(new T.PlaneGeometry(b-a-.8,1.05),Gfx.textMat('PIT LANE  ·  60 KM/H','#1b2228','#eef0ea','bold 64px Arial',1024,96),locate(p,(a+b)*.5,top-.25));
-   banner.rotation.y=-p.yaw;
-  }
-  // Race control: a glazed tower rising behind the head of the garage block.
-  {
-   const [x,z]=GARAGE_BAYS[0],s=stationOf(x,z)-46,p=lane.at(s);
-   const base=locate(p,DOOR+5,0),steel=0x6c767c;
-   item('tower',cube,steel,[base[0],base[1]+9,base[2]],[10,18,10],p.yaw);
-   item('tower',cube,0x2c3a44,[base[0],base[1]+19.6,base[2]],[12,3.2,12],p.yaw);
-   item('tower',cube,0x8a9499,[base[0],base[1]+21.5,base[2]],[13.2,.5,13.2],p.yaw);
-   for(const k of [-1,1])item('tower',cube,0x59636a,[base[0]+k*4.5,base[1]+22.8,base[2]],[.2,2.2,.2],p.yaw);
-   const sign=put(new T.PlaneGeometry(9.5,1.3),Gfx.textMat('RACE CONTROL','#1b2228','#eef0ea','bold 76px Arial',512,72),[base[0]-Math.cos(p.yaw)*5.05,base[1]+14.2,base[2]-Math.sin(p.yaw)*5.05]);
-   sign.rotation.y=-p.yaw-Math.PI/2;
-  }
+ const services=dressPit(s,quad,item,cube);
+ // The exit line and tyre warning use one polyline in main-road coordinates.
+ for(let t=Course.exitStripeStart;t<Course.exitStripeEnd;t+=1){
+  const next=Math.min(t+1,Course.exitStripeEnd);
+  const point=(st,offset)=>locate(road.at(st),Course.exitStripe(st)+offset,.032);
+  quad('paint',point(t,-.07),point(t,.07),point(next,.07),point(next,-.07),0xf2f1e8);
  }
- const lineWidth=road.at(0).w-.12,checks=Math.round(2*lineWidth/.48);
+ gridStripe(Course.exitStripeEnd,Course.exitStripeEnd+.15,.83,road.at(Course.exitStripeEnd).w-.1);
+ // The existing starting boxes stay at their surveyed stations.
+ const lineWidth=road.at(Course.finish).w-.12,checks=Math.round(2*lineWidth/.48);
  for(let row=0;row<2;row++)for(let c=0;c<checks;c++){
-  const p=road.at(row*.46),q=road.at((row+1)*.46),l=-lineWidth+2*lineWidth*c/checks,r=-lineWidth+2*lineWidth*(c+1)/checks;
+  const p=road.at(Course.finish+row*.46),q=road.at(Course.finish+(row+1)*.46),l=-lineWidth+2*lineWidth*c/checks,r=-lineWidth+2*lineWidth*(c+1)/checks;
   quad('paint',locate(p,l,.013),locate(p,r,.013),locate(q,r,.013),locate(q,l,.013),(c+row)%2?0x303033:0xdaddd6);
  }
  for(const c of Course.chords){
@@ -649,7 +646,8 @@ async function makeWorld(progress){
  const vegetation=roadsidePlants(s);
  SurfaceFilms.correctVerges(Course);
  Ground.draw(s,terrainMap,roadTexture(),nearest);
- const markings=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const markings=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,envMapIntensity:.39,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ NaturalLight.contact(markings);
  const apronGreen=SurfaceFilms.runoff(1),apronGrid=SurfaceFilms.runoff(2),apronConcrete=SurfaceFilms.runoff(3);
  const railPaint=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.29,envMapIntensity:.48,side:T.DoubleSide});
  railPaint.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -727,6 +725,7 @@ async function makeWorld(progress){
   };
   NaturalLight.crown(f,true);return f;});
  const upright=g=>{const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);return g;};
+ const bark=new T.CylinderGeometry(.21,.5,1,6,1,true);
  const treePlane=upright(new T.PlaneGeometry(1,1)),farPlane=upright(new T.PlaneGeometry(1,1));
  const plantTree=(type,geo,xx,zz,hh,low)=>{
    const x=xx,z=zz,height=hh,h=Ground.heightAt(x,z);
@@ -735,7 +734,13 @@ async function makeWorld(progress){
    const [dist,pt]=nearest(x,z,2,true);
    if(pt&&dist<70){const d=(x-pt.x)*Math.cos(pt.yaw)-(z-pt.z)*Math.sin(pt.yaw),sd=d>0?1:-1;
     if(Course.hasRail(pt.s,sd)&&Math.abs(d)<Course.limits(pt,pt.s,false,sd)+2.6+height*.24)return;}
-   if(geo===treePlane)NaturalLight.canopy(x,-z,height,lightOffset);
+   if(geo===treePlane){
+     NaturalLight.canopy(x,-z,height,lightOffset);
+     if(dist<42&&height>3){
+       const girth=clamp(height*.022,.13,.61),stem=.62*height;
+       item('pineStem',bark,Math.sin(x*23.5+z)>0?0x53493e:0x423932,[x,h+stem*.5-.15,-z],[girth,stem,girth],.97*x);
+     }
+   }
    const variant=Math.floor(rnd()*cards.length),rot=rnd()*Math.PI;
    const width=height*SPRUCE_PHOTOS[variant][1],shade=low+rnd()*(1-low),tint=new T.Color(shade*(.83+.22*Math.sin(x)),shade,shade*(1.03+.24*Math.cos(z)));
    if(geo===treePlane)for(const turn of [0,Math.PI/3,2*Math.PI/3])item(type+variant,geo,tint,[x,h+height*.5-.065,-z],[width,height,1],rot+turn);
@@ -745,25 +750,35 @@ async function makeWorld(progress){
  const fillTrees=b64int16(FILL_TREES),farTrees=b64int16(FAR_TREES);
  for(let i=0;i<fillTrees.length;i+=3)plantTree('forest',treePlane,fillTrees[i]*.25,fillTrees[i+1]*.25,fillTrees[i+2]*.25,.74);
  for(let i=0;i<farTrees.length;i+=3)plantTree('forestFar',farPlane,farTrees[i]*.25,farTrees[i+1]*.25,farTrees[i+2]*.25,.70);
- // Spectators behind the barrier. They stand square to the track and share the
- // stand atlas, so nine thousand of them are a few hundred quads.
+ // Older crowd and camper coordinates predate the surveyed barriers.
+ function insideRunoff(x,z,clearance){
+   const [distance,point]=nearest(x,z,1,true);
+   if(!point||distance>38)return false;
+   const s=point.s;
+   if(!(s>1470&&s<1925||s>3680&&s<3970||s>7790&&s<8100||
+        s>11540&&s<11980||s>18170&&s<18600))return false;
+   const hit=Course.projectRoad(x,z);
+   if(!hit)return false;
+   const side=hit.d<0?-1:1;
+   return Math.abs(hit.d)<Course.limits(hit.p,hit.s,false,side)+clearance;
+ }
+ // Nearby spectators use instanced meshes. Retain atlas cards on distant hillsides.
  {
   const data=b64int16(TRACK_CROWD),cells=CrowdAtlas.filled;
   for(let i=0;i<data.length;i+=4){
    const x=data[i]*.25,z=data[i+1]*.25,yaw=data[i+2]*.01,code=data[i+3];
-   // The original spectators beside Veedol belonged to the old rail line.
-   // Leave the newly opened escape road and gravel trap clear.
-   const [,nearby]=nearest(x,z,1,true);
-   if(nearby&&nearby.s>=3715&&nearby.s<3885){
-    const hit=Course.projectRoad(x,z);
-    if(hit&&hit.d>0&&hit.d<Course.limits(hit.p,hit.s,false,1)+.75)continue;
-   }
+   if(insideRunoff(x,z,1.25))continue;
    const h=Ground.heightAt(x,z);if(!Number.isFinite(h))continue;
    const tx=-Math.sin(yaw),tz=Math.cos(yaw),w=.43*(.88+rnd()*.22),tall=1.74*(.93+rnd()*.13);
    const pick=cells[code%cells.length],strip=Math.floor(pick/CrowdAtlas.CELLS),cell=pick%CrowdAtlas.CELLS;
    const u0=cell/CrowdAtlas.CELLS,u1=u0+1/CrowdAtlas.CELLS,v0=1-(strip+1)/CrowdAtlas.STRIPS,v1=1-strip/CrowdAtlas.STRIPS;
    const a=[x-tx*w,h-.04,-z-tz*w],b=[x+tx*w,h-.04,-z+tz*w];
-   quad('crowd',a,b,[b[0],b[1]+tall,b[2]],[a[0],a[1]+tall,a[2]],0xffffff,[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
+   const [range,viewPoint]=nearest(x,z,1,true);
+   if(viewPoint&&range<23){
+     const model=pick%TracksideProps.spectators.length;
+     const toward=Math.atan2(x-viewPoint.x,z-viewPoint.z)+Math.sin(i)*.37;
+     item('fan'+model,TracksideProps.spectators[model],0xffffff,[x,h-.03,-z],[w*2.36,tall/1.71,w*2.36],toward);
+   }else quad('crowd',a,b,[b[0],b[1]+tall,b[2]],[a[0],a[1]+tall,a[2]],0xffffff,[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
    if(code>=4096){
      supporterFlag([x+tx*.26,h,-z+tz*.26],tx,tz,1.12,.65,1.76);
    }
@@ -775,11 +790,12 @@ async function makeWorld(progress){
   const data=b64int16(CAMPERVANS);
   for(let i=0;i<data.length;i+=4){
    const x=data[i]*.25,z=data[i+1]*.25,yaw=data[i+2]*.01,type=data[i+3]&3,len=TracksideProps.vanLength[type];
+   if(insideRunoff(x,z,len*.55+1))continue;
    const hc=Ground.heightAt(x,z);if(!Number.isFinite(hc))continue;
    const fx=-Math.sin(yaw),fz=Math.cos(yaw),reach=len*.42;
    const h1=Ground.heightAt(x+fx*reach,z-fz*reach),h2=Ground.heightAt(x-fx*reach,z+fz*reach);
    const hA=Number.isFinite(h1)?h1:hc,hB=Number.isFinite(h2)?h2:hc;
-   item('camper',TracksideProps.campers[type],TracksideProps.vanPaint(rnd()),[x,(hA+hB)*.5-.03,-z],[1,1,1],yaw,0,-Math.atan2(hA-hB,reach*2));
+   item('camper'+type,TracksideProps.campers[type],TracksideProps.vanPaint(rnd()),[x,(hA+hB)*.5-.03,-z],[1,1,1],yaw,0,-Math.atan2(hA-hB,reach*2));
   }
  }
  // Festival camps occupy the surveyed spectator hills. The canopy and legs
@@ -834,6 +850,28 @@ async function makeWorld(progress){
  // LoD2 supplies the wall and roof surfaces. UVs follow the pit axis so a
  // garage door cannot rotate or restart at a CityGML triangle boundary.
  const architecture=circuitArchitecture(s);
+ architecture.facades[4]=towerFace();
+ // Unclassified vertical walls used to share a flat colour with the roofs.
+ // Derive steel cladding from world metres without replacing mapped facades.
+ const cladding=new T.MeshStandardMaterial({vertexColors:true,roughness:.71,metalness:.22,envMapIntensity:.45,side:T.DoubleSide});
+ cladding.onBeforeCompile=sh=>{
+   sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    vec3 worldWall=cameraPosition-vViewPosition*mat3(viewMatrix);
+    vec3 face=normalize(normal*mat3(viewMatrix));
+    vec2 sheet=vec2(dot(worldWall.xz,vec2(face.z,-face.x)),worldWall.y);
+    vec2 cell=sheet/vec2(3.2,3.55);
+    vec2 aa=max(fwidth(cell),vec2(.002));
+    vec2 joins=1.-smoothstep(vec2(.002),vec2(.006)+aa,abs(fract(cell+.5)-.5));
+    float ribs=sin(sheet.x*37.)*(1.-smoothstep(.018,.065,fwidth(sheet.x)));
+    float stain=.5+.24*sin(sheet.x*.43)+.19*sin(sheet.x*1.84+sheet.y*.054)+.07*sin(sheet.x*4.51);
+    float weather=.76+.16*stain+.068*ribs-.38*max(joins.x,joins.y);
+    // A recessed continuous louvre strip below the panel joint.
+    float slot=smoothstep(.54,.57,fract(cell.y))*(1.-smoothstep(.79,.81,fract(cell.y)));
+    float grill=sin(sheet.y*51.)*(1.-smoothstep(.014,.052,fwidth(sheet.y)));
+    diffuseColor.rgb*=vec3(.91,.97,1.)*weather*mix(1.,.32+.12*grill,slot*(1.-joins.x));
+    normal=normalize(normal+mat3(viewMatrix)*vec3(face.z,0.,-face.x)*.135*ribs);
+   `);
+ };
  const city=new Map(),pitOrigin=pit.at(Course.pitLead+(pit.L-Course.pitLead)*.45),garageFace=makePitFacade(),plain=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  for(const [index,face] of CITY_SURFACES.entries()){
    if(STAND_SHELLS.has(index))continue;
@@ -841,22 +879,28 @@ async function makeWorld(progress){
    const cx=vertices.reduce((sum,v)=>sum+v[0],0)/vertices.length/100,cz=vertices.reduce((sum,v)=>sum+v[2],0)/vertices.length/100;
    let near=null,gap=Infinity;
    for(const p of pit.pts){const dist=(cx-p.x)**2+(-cz-p.z)**2;if(dist<gap){near=p;gap=dist;}}
-   const garage=!roof&&gap<33**2&&near.s>Course.pitLead+75&&near.s<pit.L-72;
-   const category=roof||garage?0:architecture.kind(cx,-cz);
+   const tower=!roof&&vertices.some(v=>v[1]>64000)&&Math.abs(cx-148)<24&&Math.abs(cz+200)<25;
+   const garage=!tower&&!roof&&gap<33**2&&near.s>Course.pitLead+75&&near.s<pit.L-72;
+   const category=tower?([1172,1187].includes(index)?4:2):roof||garage?0:architecture.kind(cx,-cz);
    const id=(garage?'pit':roof?'roof':'wall'+category)+'|'+Math.floor(cx/300)+'|'+Math.floor(cz/300);
-   let b=city.get(id);if(!b){b={p:[],c:[],uv:[],garage,category};city.set(id,b);}
+   let b=city.get(id);if(!b){b={p:[],c:[],uv:[],garage,category,roof};city.set(id,b);}
    const v0=vertices[0],v1=vertices.reduce((best,v)=>(v[0]-v0[0])**2+(v[2]-v0[2])**2>(best[0]-v0[0])**2+(best[2]-v0[2])**2?v:best,v0);
    const ex=v1[0]-v0[0],ez=v1[2]-v0[2],len=Math.hypot(ex,ez)||1;
    const color=new T.Color(roof?0x707a82:garage?0xffffff:0xacb2b3);
-   for(const i of indices){const pt=vertices[i],x=pt[0]/100,h=pt[1]/100,z=pt[2]/100;b.p.push(x,h,z);b.c.push(color.r,color.g,color.b);
-     if(category)b.uv.push(((x-v0[0]/100)*ex+(z-v0[2]/100)*ez)/(len*(category===2?10:13)),h/3.3);
-     else if(garage)b.uv.push(((x-pitOrigin.x)*Math.sin(pitOrigin.yaw)+(-z-pitOrigin.z)*Math.cos(pitOrigin.yaw))/7.2,(h-near.h)/9);
+   const clipped=garage?cutPitWall(vertices,indices,services.openings):null;
+   for(const [x,h,z] of clipped||indices.map(i=>vertices[i].map(v=>v*.01))){b.p.push(x,h,z);b.c.push(color.r,color.g,color.b);
+     if(category===4){
+       // Along the frontage the near end lies to the viewer’s right.
+       const u=((x-v0[0]/100)*ex+(z-v0[2]/100)*ez)*100/(len*len);
+       b.uv.push(1-u,(h-618.74)/(index===1172?30.55:26.98));
+     }else if(category)b.uv.push(((x-v0[0]/100)*ex+(z-v0[2]/100)*ez)/(len*(category===2?10:13)),h/3.3);
+     else if(garage)b.uv.push(((x-pitOrigin.x)*Math.sin(pitOrigin.yaw)+(-z-pitOrigin.z)*Math.cos(pitOrigin.yaw))/7.2,(h-near.h)/14.4);
    }
  }
  for(const b of city.values()){
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3));geo.setAttribute('color',new T.Float32BufferAttribute(b.c,3));geo.computeVertexNormals();
    if(b.garage||b.category)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
-   const building=new T.Mesh(geo,b.garage?garageFace:architecture.facades[b.category]||plain);building.castShadow=building.receiveShadow=true;s.add(building);
+   const building=new T.Mesh(geo,b.garage?garageFace:architecture.facades[b.category]||(b.roof?plain:cladding));building.castShadow=building.receiveShadow=true;s.add(building);
  }
  // Mercedes-AMG T4a. The LoD2 roof at this surveyed point is at 629.89 m.
  {
@@ -900,32 +944,39 @@ async function makeWorld(progress){
  postSection(.14,.17,.047,.024,baseRubber);
  postSection(.044,.061,.75,.396,postOrange);
  for(const h of [.35,.57,.69])postSection(.053,.054,.078,h,reflector);
- const exitLight=pit.at(pit.pts[Course.pitWallEnd].s+6);
- item('posts',cube,0x747d7a,locate(exitLight,exitLight.w+.65,1.04),[.09,2.08,.09],exitLight.yaw);
- item('signPosts',cube,0x22292c,locate(exitLight,exitLight.w+.65,2.16),[.34,.69,.27],exitLight.yaw);
+ // Put signals on the divider, away from the usable service apron.
+ const exitLight=pit.at(Course.pitSpeedEnd);
+ item('posts',cube,0x747d7a,locate(exitLight,-4.01,1.04),[.09,2.08,.09],exitLight.yaw);
+ item('signPosts',cube,0x22292c,locate(exitLight,-4.01,2.16),[.34,.69,.27],exitLight.yaw);
  const lamp=new T.Mesh(new T.CircleGeometry(.091,20),new T.MeshStandardMaterial({color:0x4eaa80,emissive:0x18774b,emissiveIntensity:.87,roughness:.27}));
- const lens=locate(exitLight,exitLight.w+.65,2.04);
+ const lens=locate(exitLight,-4.01,2.04);
  lens[0]-=Math.sin(exitLight.yaw)*.141;lens[2]+=Math.cos(exitLight.yaw)*.141;
  lamp.position.set(...lens);lamp.rotation.y=-exitLight.yaw;s.add(lamp);
- const line=pit.at(Course.pitLead),lineEnd=pit.at(Course.pitLead+.38);
- const limiterSign=mesh(s,new T.PlaneGeometry(1.1,.85),textMat('60','#f0eee2','#9f281e','bold 78px Arial',160,100),...locate(line,4.2,1.52));
+ const line=pit.at(Course.pitSpeedStart);
+ const limiterSign=mesh(s,new T.PlaneGeometry(1.1,.85),textMat('60','#f0eee2','#9f281e','bold 78px Arial',160,100),...locate(line,-4.01,1.7));
  limiterSign.rotation.y=-line.yaw;
- const stripe=new T.BufferGeometry(),ring=[locate(line,-line.w+.09,.027),locate(line,line.w-.09,.027),locate(lineEnd,lineEnd.w-.09,.027),locate(lineEnd,-lineEnd.w+.09,.027)];
- stripe.setAttribute('position',new T.Float32BufferAttribute([0,1,2,0,2,3].flatMap(j=>ring[j]),3));
- s.add(new T.Mesh(stripe,new T.MeshBasicMaterial({color:0xd5d2bb,side:T.DoubleSide})));
+ const releaseSign=mesh(s,new T.PlaneGeometry(1.32,.54),textMat('60 END','#e8ebe6','#172022','bold 69px Arial',280,100),...locate(exitLight,-4.01,2.86));
+ releaseSign.rotation.y=-exitLight.yaw;
+ for(const [st,depth,left,right] of [[Course.pitSpeedStart,.38,-3.68,3.65],[Course.pitFinish,.16,-3.68,3.65],[Course.pitSpeedEnd,.30,-2.28,3.65]]){
+   const at=(s,d)=>locate(pit.at(s),d,.034);
+   for(let d=left;d<right;d+=.5){
+    const e=Math.min(right,d+.5);
+    quad('paint',at(st,d),at(st,e),at(st+depth,e),at(st+depth,d),0xeeeade);
+   }
+ }
  await progress(5);
  const venue=buildGrandPrix(s,quad,item);
  for(const [id,b] of Object.entries(buffers)){
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3));geo.setAttribute('color',new T.Float32BufferAttribute(b.c,3));if(b.uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));geo.computeVertexNormals();
    if(id.startsWith('rail|'))geo.setAttribute('fold',geo.getAttribute('color'));
    if(id.startsWith('wireFence'))geo.setAttribute('fenceUV',geo.getAttribute('uv'));
-   const part=new T.Mesh(geo,id.startsWith('bayDoor')?bayDoor:id.startsWith('bayGlass')?bayGlass:id.startsWith('bayPlate')?bayPlate:id.startsWith('wireFence')?fenceWire:id.startsWith('pitWall')?barrierConcrete:id.startsWith('bridge')?bridgeConcrete:id.startsWith('seats')||id.startsWith('bleachers')||id.startsWith('standRoof')||id.startsWith('fascia')?standMat:id.startsWith('crowd')?CrowdAtlas.peopleMat:id.startsWith('flags')?CrowdAtlas.flagMat:id.startsWith('apronGreen')?apronGreen:id.startsWith('apronGrid')?apronGrid:id.startsWith('apronConcrete')||id.startsWith('bankConcrete')?apronConcrete:id.startsWith('apexWall')?apexPaint:id.startsWith('railPaint')||id.startsWith('wallPaint')?railPaint:id.startsWith('rail')?railSteel:id.startsWith('gantry')?gantrySteel:id.startsWith('kerb')?kerbPaint:id.startsWith('boards')?boardMat:id.startsWith('tyres')?tyreMat:markings);part.name=id;part.receiveShadow=true;part.castShadow=/^(rail|pitWall|standRoof|fascia|bleachers|bridge|gantry|awning)/.test(id);s.add(part);
+   const part=new T.Mesh(geo,id.startsWith('pitLED')?services.lamp:id.startsWith('boxBrands')?services.fascia:id.startsWith('bayDoor')?bayDoor:id.startsWith('bayGlass')?bayGlass:id.startsWith('bayPlate')?bayPlate:id.startsWith('wireFence')?fenceWire:id.startsWith('pitWall')?barrierConcrete:id.startsWith('bridge')?bridgeConcrete:id.startsWith('seats')||id.startsWith('bleachers')||id.startsWith('standRoof')||id.startsWith('fascia')?standMat:id.startsWith('crowd')?CrowdAtlas.peopleMat:id.startsWith('flags')?CrowdAtlas.flagMat:id.startsWith('apronGreen')?apronGreen:id.startsWith('apronGrid')?apronGrid:id.startsWith('apronConcrete')||id.startsWith('bankConcrete')?apronConcrete:id.startsWith('apexWall')?apexPaint:id.startsWith('railPaint')||id.startsWith('wallPaint')?railPaint:id.startsWith('rail')?railSteel:id.startsWith('gantry')?gantrySteel:id.startsWith('kerb')?kerbPaint:id.startsWith('boards')?boardMat:id.startsWith('tyres')?tyreMat:markings);part.name=id;part.receiveShadow=true;part.castShadow=/^(rail|pitWall|standRoof|fascia|bleachers|bridge|gantry|awning)/.test(id);s.add(part);
  }
  for(const [bucket,obj] of inst){
    const far= bucket.startsWith('forestFar'),tree=bucket.startsWith('forest');
-   const batch=new T.InstancedMesh(obj.geo,tree?(far?farCards:cards)[Number(bucket.charAt(far?9:6))]:bucket.startsWith('camper')?camperMat:bucket.startsWith('pa')?paMat:new T.MeshLambertMaterial({flatShading:true,side:bucket.startsWith('campCanopy')?T.DoubleSide:T.FrontSide}),obj.items.length);
+   const batch=new T.InstancedMesh(obj.geo,tree?(far?farCards:cards)[Number(bucket.charAt(far?9:6))]:(bucket.startsWith('camper')||bucket.startsWith('fan'))?camperMat:bucket.startsWith('pa')?paMat:new T.MeshLambertMaterial({flatShading:true,side:bucket.startsWith('campCanopy')?T.DoubleSide:T.FrontSide}),obj.items.length);
    obj.items.forEach(([m,c],i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,c instanceof T.Color?c:new T.Color(c))});
-   batch.castShadow=!far;batch.receiveShadow=!tree;batch.computeBoundingSphere();s.add(batch);if(far)farForest.push(batch);
+   batch.castShadow=!far;batch.receiveShadow=!far;batch.computeBoundingSphere();s.add(batch);if(far)farForest.push(batch);
  }
  trackDecals(s);
  const dir=lightOffset.clone().normalize(),right=new T.Vector3(dir.z,0,-dir.x).normalize();

@@ -254,3 +254,10 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 #settings #pane:has(> table.laps){min-height:0;overflow:auto;padding-bottom:24px;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:auto;scrollbar-color:#6b8441 #181d16;touch-action:pan-x pan-y}
 #settings #pane:has(> table.laps)>.elev{display:none}
 #settings #pane:has(> table.laps)>.bignum{pointer-events:none}
+
+#settings #pane:has(table.bind){min-height:0;overflow-y:auto;padding-bottom:24px;overscroll-behavior:contain}
+
+#settings #pane:has(table.bind)>.elev{display:none}
+#settings #pane:has(table.bind)>.bignum{pointer-events:none}
+
+.pausebox{max-height:calc(94vh / var(--ui));overflow-y:auto}

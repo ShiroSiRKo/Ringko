@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ringko: Green Hell</title><link rel="stylesheet" href="style.css?v=gw88r4-unlock&amp;lapscroll=1"></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ringko: Green Hell · v0.49</title><link rel="stylesheet" href="style.css?v=release49"></head>
 <body>
 <audio id="lobbyMusic" src="lobby-music.mp3" preload="auto" loop></audio>
 <div id="stage"><canvas id="view" aria-label="三维赛车场景"></canvas><div id="lens"></div></div>
@@ -49,73 +49,75 @@
 <div id="credits" class="overlay" hidden><div class="scrim" data-close="credits"></div><div class="panel doc"><div class="docin"><div class="eyebrow" data-zh="制作说明" data-en="Credits">制作说明</div><h2 data-zh="赛道与车辆" data-en="Circuit and cars">赛道与车辆</h2><div id="creditsBody"></div><button class="btn ghost small" data-close="credits" data-zh="关闭" data-en="Close">关闭</button></div></div></div>
 <aside id="perfOverlay" hidden aria-label="Performance">
  <span>FPS <b id="perfFps"></b></span><span>1% LOW <b id="perfLow"></b></span>
- <span>CALLS <b id="perfCalls"></b></span><span>TRIS <b id="perfTriangles"></b></span><span>VRAM ≈ <b id="perfMemory"></b></span>
+ <span><b id="perfDrive"></b></span><span>CALLS <b id="perfCalls"></b></span><span>TRIS <b id="perfTriangles"></b></span><span>VRAM ≈ <b id="perfMemory"></b></span>
 </aside>
 <div id="fatal" hidden></div>
-<script defer src="three.min.js?v=039"></script>
-<script defer src="course-data.js?v=039"></script>
-<script defer src="asphalt.js?v=039"></script>
-<script defer src="tree-photos.js?v=039"></script>
-<script defer src="canopy.js?v=039"></script>
-<script defer src="landscape-aerial.js?v=039"></script>
-<script defer src="kerb-survey.js?v=039"></script>
-<script defer src="road-film.js?v=039"></script>
-<script defer src="curb-observations.js?v=039"></script>
-<script defer src="pit-approach.js?v=039"></script>
-<script defer src="kerb-calibration.js?v=039"></script>
-<script defer src="edge-survey.js?v=039"></script>
-<script defer src="gp-survey.js?v=039"></script>
-<script defer src="track-audit.js?v=039"></script>
-<script defer src="track-corrections.js?v=039"></script>
-<script defer src="gp-ground-patches.js?v=039"></script>
-<script defer src="track.js?v=039"></script>
-<script defer src="ground-mesh.js?v=039"></script>
-<script defer src="verge-map.js?v=039"></script>
-<script defer src="surface-films.js?v=039"></script>
-<script defer src="buildings.js?v=039"></script>
-<script defer src="rubber-line.js?v=039"></script>
-<script defer src="ground.js?v=039"></script>
-<script defer src="road-profile.js?v=039"></script>
-<script defer src="survey-gradient.js?v=039"></script>
-<script defer src="fences.js?v=039"></script>
-<script defer src="barriers.js?v=039"></script>
-<script defer src="physics.js?v=gw88r4"></script>
-<script defer src="team-paint.js?v=039&rowe=1"></script>
-<script defer src="cockpit.js?v=gw88r4"></script>
-<script defer src="cars.js?v=039"></script>
-<script defer src="gltf.js?v=039"></script>
-<script defer src="n24-graphics.js?v=2026detail1"></script>
-<script defer src="n24-tyres.js?v=2026a"></script>
-<script defer src="race-models.js?v=gw88r4-tyres"></script>
-<script defer src="rgbe.js?v=039"></script>
-<script defer src="daylight.js?v=039"></script>
-<script defer src="stands-data.js?v=039"></script>
-<script defer src="crowd.js?v=039&rowe=1"></script>
-<script defer src="trackside-props.js?v=039"></script>
-<script defer src="trackside-data.js?v=039"></script>
-<script defer src="verge-shrubs.js?v=039"></script>
-<script defer src="verge-plants.js?v=039"></script>
-<script defer src="decals.js?v=039"></script>
-<script defer src="skyline.js?v=039"></script>
-<script defer src="eifel-hills.js?v=039"></script>
-<script defer src="hills.js?v=039"></script>
-<script defer src="garage-bays.js?v=039"></script>
-<script defer src="shutter-scan.js?v=039"></script>
-<script defer src="gp-footprints.js?v=039"></script>
-<script defer src="architecture.js?v=039"></script>
-<script defer src="venue.js?v=039"></script>
-<script defer src="natural-light.js?v=041r2"></script>
-<script defer src="csm.js?v=039&rev=17"></script>
-<script defer src="postfx.js?v=039&rev=19"></script>
-<script defer src="visual-fx.js?v=gw88r4"></script>
-<script defer src="world.js?v=039"></script>
-<script defer src="engine-banks.js?v=039&rev=17&rowe=1"></script>
-<script defer src="vantage-bank.js?v=gw88r4"></script>
-<script defer src="engine-worklet.js?v=gw88r4"></script>
-<script defer src="tyre-recording.js?v=039"></script>
-<script defer src="contact-audio.js?v=039&rev=17"></script>
-<script defer src="audio.js?v=gw88r4"></script>
-<script defer src="app.js?v=gw88r4-unlock"></script>
+<script defer src="three.min.js?v=release49"></script>
+<script defer src="course-data.js?v=release49"></script>
+<script defer src="asphalt.js?v=release49"></script>
+<script defer src="tree-photos.js?v=release49"></script>
+<script defer src="canopy.js?v=release49"></script>
+<script defer src="landscape-aerial.js?v=release49"></script>
+<script defer src="kerb-survey.js?v=release49"></script>
+<script defer src="road-film.js?v=release49"></script>
+<script defer src="curb-observations.js?v=release49"></script>
+<script defer src="pit-approach.js?v=release49"></script>
+<script defer src="kerb-calibration.js?v=release49"></script>
+<script defer src="edge-survey.js?v=release49"></script>
+<script defer src="gp-survey.js?v=release49"></script>
+<script defer src="track-audit.js?v=release49"></script>
+<script defer src="track-corrections.js?v=release49"></script>
+<script defer src="gp-ground-patches.js?v=release49"></script>
+<script defer src="track.js?v=release49"></script>
+<script defer src="ground-mesh.js?v=release49"></script>
+<script defer src="verge-map.js?v=release49"></script>
+<script defer src="surface-films.js?v=release49"></script>
+<script defer src="buildings.js?v=release49"></script>
+<script defer src="rubber-line.js?v=release49"></script>
+<script defer src="ground.js?v=release49"></script>
+<script defer src="road-profile.js?v=release49"></script>
+<script defer src="survey-gradient.js?v=release49"></script>
+<script defer src="fences.js?v=release49"></script>
+<script defer src="barriers.js?v=release49"></script>
+<script defer src="physics.js?v=release49"></script>
+<script defer src="team-paint.js?v=release49"></script>
+<script defer src="cockpit.js?v=release49"></script>
+<script defer src="cars.js?v=release49"></script>
+<script defer src="gltf.js?v=release49"></script>
+<script defer src="n24-graphics.js?v=release49"></script>
+<script defer src="n24-tyres.js?v=release49"></script>
+<script defer src="race-models.js?v=release49"></script>
+<script defer src="rgbe.js?v=release49"></script>
+<script defer src="daylight.js?v=release49"></script>
+<script defer src="stands-data.js?v=release49"></script>
+<script defer src="crowd.js?v=release49"></script>
+<script defer src="trackside-props.js?v=release49"></script>
+<script defer src="trackside-data.js?v=release49"></script>
+<script defer src="verge-shrubs.js?v=release49"></script>
+<script defer src="verge-plants.js?v=release49"></script>
+<script defer src="decals.js?v=release49"></script>
+<script defer src="skyline.js?v=release49"></script>
+<script defer src="eifel-hills.js?v=release49"></script>
+<script defer src="hills.js?v=release49"></script>
+<script defer src="garage-bays.js?v=release49"></script>
+<script defer src="shutter-scan.js?v=release49"></script>
+<script defer src="gp-footprints.js?v=release49"></script>
+<script defer src="architecture.js?v=release49"></script>
+<script defer src="venue.js?v=release49"></script>
+<script defer src="natural-light.js?v=release49"></script>
+<script defer src="csm.js?v=release49"></script>
+<script defer src="postfx.js?v=release49"></script>
+<script defer src="visual-fx.js?v=release49"></script>
+<script defer src="pit-detail.js?v=release49"></script>
+<script defer src="world.js?v=release49"></script>
+<script defer src="engine-banks.js?v=release49"></script>
+<script defer src="vantage-bank.js?v=release49"></script>
+<script defer src="engine-worklet.js?v=release49"></script>
+<script defer src="tyre-recording.js?v=release49"></script>
+<script defer src="contact-audio.js?v=release49"></script>
+<script defer src="audio.js?v=release49"></script>
+<script defer src="driver.js?v=release49"></script>
+<script defer src="app.js?v=release49"></script>
 <dialog id="gw88Reward" aria-labelledby="gw88RewardTitle" aria-describedby="gw88RewardText">
   <div class="gw88-reward-content">
     <div class="gw88-reward-copy">

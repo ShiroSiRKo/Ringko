@@ -1,6 +1,74 @@
+// One bounded, world-space strip buffer for all four contact patches.
+// Never bridge a reset, a trip onto grass, a rewind or a teleport.
+class TyreMarks {
+ constructor(scene){
+  const t=THREE,geo=new t.BufferGeometry(),limit=1024;
+  this.limit=limit;
+  this.last=Array(4).fill(null);
+  this.p=new t.BufferAttribute(new Float32Array(limit*12),3).setUsage(t.DynamicDrawUsage);
+  this.ink=new t.BufferAttribute(new Float32Array(limit*16),4).setUsage(t.DynamicDrawUsage);
+  geo.setAttribute('position',this.p);geo.setAttribute('color',this.ink);
+  const uv=[],indices=[];
+  for(let i=0;i<limit;i++){
+    const k=i*4;indices.push(k,k+1,k+2,k+1,k+3,k+2);uv.push(0,0,1,0,0,1,1,1);
+  }
+  geo.setIndex(indices);geo.setAttribute('uv',new t.Float32BufferAttribute(uv,2));
+  const mat=new t.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:t.DoubleSide,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  mat.forceSinglePass=true;
+  mat.onBeforeCompile=sh=>{
+    sh.vertexShader='varying float sectionU;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsectionU=uv.x;');
+    sh.fragmentShader='varying float sectionU;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float shoulder=abs(sectionU-.5)*2.;
+      float grain=sin(sectionU*169.)*.065+sin(sectionU*49.)*.115;
+      float rib=1.-smoothstep(.003,.014,abs(abs(sectionU-.5)-.229));
+      diffuseColor.a*=(1.-smoothstep(.71,1.,shoulder))*(.80+grain-.18*rib);`);
+  };
+  this.mesh=new t.Mesh(geo,mat);this.mesh.name='Rubber deposited by tyres';
+  this.mesh.frustumCulled=false;this.mesh.renderOrder=1;scene.add(this.mesh);
+  this.point=new t.Vector3();this.clear();
+ }
+ clear(){
+  this.count=this.cursor=0;this.last.fill(null);
+  this.mesh.geometry.setDrawRange(0,0);this.mesh.visible=false;
+ }
+ update(car,wheels,speed,dt,rewind){
+  if(rewind){if(this.count||this.last.some(Boolean))this.clear();return;}
+  if(!dt)return;
+  for(let i=0;i<4;i++){
+    const slip=Math.abs(car.telemetry?.slips[i]||0);
+    const angle=Math.abs(car.patchAngles?.[i]||0);
+    const sliding=Math.hypot(slip/.24,angle/.183);
+    if(speed<4||car.contacts?.[i]!==0||sliding<1||!wheels[i]){
+     this.last[i]=null;continue;
+    }
+    const {x,z}=wheels[i].getWorldPosition(this.point);
+    const prev=this.last[i];
+    const dx=prev?x-prev.x:0,dz=prev?z-prev.z:0,dist=Math.hypot(dx,dz);
+    if(prev&&dist<.22)continue;
+    const y=Ground.heightAt(x,-z);
+    if(!Number.isFinite(y)||Math.abs(this.point.y-y)>.65){this.last[i]=null;continue}
+    const ink=clamp((sliding-1)*.41,0,.54);
+    this.last[i]={x,y,z,ink};
+    if(!prev||dist>5||Math.abs(y-prev.y)>.55*dist)continue;
+    const w=(i%2?.161:.145)/dist;
+    const k=this.cursor*4;
+    for(let j=0;j<4;j++){
+     const at=j<2?prev:this.last[i],side=j%2?1:-1;
+     this.p.setXYZ(k+j,at.x+dz*w*side,at.y+.012,at.z-dx*w*side);
+     this.ink.setXYZW(k+j,.012,.013,.014,at.ink);
+    }
+    this.cursor=(this.cursor+1)%this.limit;
+    this.count=Math.min(this.count+1,this.limit);
+    this.p.needsUpdate=true;this.ink.needsUpdate=true;
+    this.mesh.visible=true;this.mesh.geometry.setDrawRange(0,this.count*6);
+  }
+ }
+}
+
 class RingkoVisualFX {
  constructor(scene){
-  this.T=THREE;this.scene=scene;this.seed=0x39ab41c7;this.clock=0;this.lastShift=0;this.lastBottom=0;
+  this.marks=new TyreMarks(scene);this.T=THREE;this.scene=scene;this.seed=0x39ab41c7;this.clock=0;this.lastShift=0;this.lastBottom=0;
   this.lastAudioBackfire=0;this.heat=new Float32Array(4);this.emit=new Float32Array(4);
   this.dummy=new THREE.Object3D();this.v0=new THREE.Vector3();this.v1=new THREE.Vector3();this.v2=new THREE.Vector3();
   this.kinds={
@@ -63,16 +131,18 @@ class RingkoVisualFX {
   }
  }
  backfire(now,strength=1){for(const flame of this.flames){flame.until=Math.max(flame.until,now+.034+this.random()*.026);flame.peak=Math.max(flame.peak,strength*(.75+this.random()*.25));}}
- update(car,model,dt,audio,camera){
+ update(car,model,dt,audio,camera,rewind=false){
   if(!model||!this.car)return;dt=Math.min(.05,Math.max(0,dt));this.clock+=dt;model.updateMatrixWorld(true);
   const speed=Math.abs(car.u),contacts=car.contacts||[],rates=car.rideRate||[],wheels=model.userData.wheels||[];
+  this.marks.update(car,wheels,speed,dt,rewind);
   const back=this.v0.set(0,0,1).applyQuaternion(model.quaternion).normalize(),right=this.v1.set(1,0,0).applyQuaternion(model.quaternion).normalize(),up=this.v2.set(0,1,0);
   for(let i=0;i<Math.min(wheels.length,4);i++){
    const wheel=wheels[i],kind=contacts[i],debris=audio?.tyreDebris?.[i]||0;
    let type=kind===3?'gravel':kind===2?'grass':debris>.14?'gravel':'';
    const rough=Math.min(1,Math.abs(rates[i]||0)*.22);
-   if(type&&speed>3){
-    const rate=(kind===3?2.0+speed*.20+rough*5:kind===2?1.3+speed*.12+rough*3:debris*(3+speed*.16));
+   const spin=kind===2&&i%2?clamp((Math.abs((car.wheelOmega?.[i]||0)*.338-car.u)-1.4)/6,0,1):0;
+   if(type&&(speed>3||spin>.1)){
+    const rate=spin*15+(kind===3?2.0+speed*.20+rough*5:kind===2?1.3+speed*.12+rough*3:debris*(3+speed*.16));
     this.emit[i]+=rate*dt;
     const point=wheel.getWorldPosition(new THREE.Vector3()).addScaledVector(back,.16).addScaledVector(up,.045);
     while(this.emit[i]>=1){this.emit[i]-=1;this.spray(type,point,back,right,1);}

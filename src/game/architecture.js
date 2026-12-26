@@ -63,15 +63,28 @@ function circuitArchitecture(scene){
  box(0,0,0,length,.5,6.45,dark);box(0,1.63,0,length,2.9,5.98,glass);box(0,3.23,0,length+.4,.26,6.6,steel);
  for(let j=0;j<=16;j++)box(-length/2+j*length/16,1.63,0,.13,2.97,6.09,steel);
  for(const sign of [-1,1]){
-  box(sign*(length/2-.85),-2.97,0,.74,5.7,4.45,steel);
+  if(sign>0)box(length/2-.85,-3.13,0,.74,6.15,4.45,steel);
   box(0,.92,sign*3.11,length,1.36,.12,dark);
  }
- const cv=document.createElement('canvas');cv.width=2048;cv.height=128;const ctx=cv.getContext('2d');ctx.fillStyle='#20262d';ctx.fillRect(0,0,2048,128);
- ctx.fillStyle='#ecebe5';ctx.font='italic bold 91px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('BMW   M POWER',1090,70);
- for(let j=0;j<3;j++){ctx.fillStyle=['#68b4db','#233678','#d73339'][j];ctx.beginPath();ctx.moveTo(465+j*24,108);ctx.lineTo(507+j*24,18);ctx.lineTo(531+j*24,18);ctx.lineTo(489+j*24,108);ctx.fill();}
+ // Span the pit lane to the balcony. The surveyed west end is over
+ // the working apron, so no pier is placed in the lane.
+ const tie=-length*.5-5.0;
+ box(tie,0,0,10.32,.5,6.45,dark);
+ box(tie,1.63,0,10.32,2.9,5.98,glass);
+ box(tie,3.23,0,10.32,.26,6.60,steel);
+ for(let j=1;j<=4;j++)box(-length/2-j*2.48,1.63,0,.115,2.97,6.12,steel);
+ for(const sign of [-1,1]){
+  box(tie,.92,sign*3.11,10.15,1.36,.12,dark);
+  for(let j=0;j<3;j++)box(tie+3-j*2.55,1.65,sign*3.19,2.55,2.91,.11,[0x4a91bc,0x244880,0xb42c38][j]);
+  box(-5,-.30,sign*2.68,length+10,.25,.36,steel);
+ }
+ for(const x of [-30,-27,-24,-21,-18,-15])box(x,-.26,0,.24,.22,5.8,steel);
+ const cv=document.createElement('canvas');cv.width=2048;cv.height=160;const ctx=cv.getContext('2d');ctx.fillStyle='#20262d';ctx.fillRect(0,0,2048,160);
+ ctx.fillStyle='#ecebe5';ctx.font='bold 100px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('BMW',744,84);ctx.fillText('POWER',1290,84);ctx.font='italic 900 105px Arial';ctx.fillText('M',1046,84);
+ for(let j=0;j<3;j++){ctx.fillStyle=['#68b4db','#233678','#d73339'][j];ctx.beginPath();ctx.moveTo(879+j*26,122);ctx.lineTo(923+j*26,41);ctx.lineTo(949+j*26,41);ctx.lineTo(905+j*26,122);ctx.fill();}
  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=12;
  const mat=new T.MeshLambertMaterial({map});for(const sign of [-1,1]){
-  const board=new T.Mesh(new T.PlaneGeometry(length,1.36),mat);board.position.set(0,.92,sign*3.19);board.rotation.y=sign<0?Math.PI:0;board.receiveShadow=true;group.add(board);
+  const board=new T.Mesh(new T.PlaneGeometry(length,2.93),mat);board.position.set(0,1.65,sign*3.19);board.rotation.y=sign<0?Math.PI:0;board.receiveShadow=true;group.add(board);
  }
  // Two pylons and the cable stays seen above the BMW fascia.
  const stayMaterial=new T.MeshStandardMaterial({color:0x5a636b,roughness:.58,metalness:.43});
@@ -114,6 +127,7 @@ function circuitArchitecture(scene){
  // Signs follow the real facade's longest road-facing edge. The dimensions
  // are fitted to the LoD2 building envelope, with all supports on the facade.
  for(const [type,poly,title] of GP_BUILDINGS){
+  if(type===2)continue; // The timing tower is fitted directly to the surveyed mesh.
   let facade=null,best=Infinity;
   for(let i=1;i<poly.length;i++){
    const a=poly[i-1],b=poly[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
@@ -131,8 +145,8 @@ function circuitArchitecture(scene){
   if(!Number.isFinite(y))continue;
   const yaw=Math.atan2(dz,dx),count=Math.max(2,Math.ceil(len/5.2));
   for(let k=0;k<=count;k++){
-   const along=(k/count-.5)*len,px=x+dx*along+dz*.31,pz=-z+dz*along+dx*.31;
-   const base=Ground.heightAt(px,pz);if(!Number.isFinite(base))continue;
+   const along=(k/count-.5)*len,px=x+dx*along+dz*.31,pz=-z-dz*along+dx*.31;
+   const base=Ground.heightAt(px,-pz);if(!Number.isFinite(base))continue;
    detailDummy.position.set(px,base+height*.49,pz);detailDummy.rotation.set(0,yaw,0);
    detailDummy.scale.set(.18,height*.94,.28);detailDummy.updateMatrix();columnTransforms.push(detailDummy.matrix.clone());
   }
@@ -162,7 +176,7 @@ function buildCrossings(scene){
  const concrete=SurfaceFilms.concrete();
  const panels={
   ravenol:[[.26,'','#dadfe1',''],[.46,'RAVENOL','#22345a','#f0d477'],[.28,'','#dadfe1','']],
-  hyundai:[[1,'HYUNDAI  N','#d7e4eb','#263845']],
+  hyundai:[[.59,'HYUNDAI  N','#d7e4eb','#263845'],[.205,'FALKEN','#19528b','#f2f5fa'],[.205,'FALKEN','#11477e','#f2f5fa']],
   white:[[1,'','#deded8','']],
   hr:[[.32,'H&R','#deddd7','#1e2630'],[.34,'H&R','#deddd7','#1e2630'],[.34,'H&R','#deddd7','#1e2630']],
   xiaomi:[[.11,'','#d8d9cf',''],[.78,'xiaomi SU7 Ultra','#1c2021','#f4f1e7'],[.11,'','#d8d9cf','']],
@@ -217,7 +231,7 @@ function buildCrossings(scene){
    const mid=from.lerp(to,.5),m=box(mid.x,mid.y,mid.z,r,delta.length(),r,steel);
    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
   }
-  const mid=(left+right)*.5,half=span.half,signHeight=bridge?.98:.92;
+  const mid=(left+right)*.5,half=span.half,signHeight=span.face==='hyundai'?1.82:bridge?.98:.92;
   const deckBottom=top-(bridge?1.12:.68);
   if(bridge){
    box(mid,(top+deckBottom)*.5,0,width+1.75,top-deckBottom,half*2,concrete);
@@ -236,6 +250,10 @@ function buildCrossings(scene){
    const depth=2*half,underside=top-.53;
    for(const x of [left,right]){
     const base=baseAt(x,0)-.18;
+    if(span.face==='hyundai'&&x===right){
+     const material=new T.MeshStandardMaterial({color:0x164570,roughness:.71});
+     box(x,(top+base)*.5,0,1.25,top-base,depth+.04,material);
+    }
     box(x,base+.16,0,.99,.32,depth+.36,concrete);
     for(const z of [-half*.63,half*.63])box(x,(base+top)*.5,z,.28,top-base,.30,steel);
     strut([x,base+.5,-half*.63],[x,top-.48,half*.63],.097);

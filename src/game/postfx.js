@@ -35,12 +35,12 @@ class RingkoPostFX {
     c+=(texture2D(tDiffuse,vUv+d*3.230769).rgb+texture2D(tDiffuse,vUv-d*3.230769).rgb)*.070270;
     gl_FragColor=vec4(c,1.);}`});
   // Pass 1: Bloom + SSAO + Tone mapping + sRGB encoding
-  this.grade=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:true,
+  this.grade=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
    uniforms:{tDiffuse:{value:null},tDepth:{value:null},bloom0:{value:null},bloom1:{value:null},bloom2:{value:null},
     resolution:{value:new THREE.Vector2(1,1)},cameraNear:{value:.1},cameraFar:{value:24000},
-    bloomGain:{value:.1},ssao:{value:0},encodeSrgb:{value:0}},
+    toneMappingExposure:{value:1},glass:{value:0},sunEye:{value:new THREE.Vector3()},frustum:{value:new THREE.Vector2()},bloomGain:{value:.1},ssao:{value:0},encodeSrgb:{value:0}},
    vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-   fragmentShader:`uniform sampler2D tDiffuse,tDepth,bloom0,bloom1,bloom2;uniform vec2 resolution;
+   fragmentShader:THREE.ShaderChunk.tonemapping_pars_fragment+'\n'+`uniform float glass;uniform vec3 sunEye;uniform vec2 frustum;uniform sampler2D tDiffuse,tDepth,bloom0,bloom1,bloom2;uniform vec2 resolution;
     uniform float cameraNear,cameraFar,bloomGain,ssao,encodeSrgb;varying vec2 vUv;
     float viewDepth(float d){return cameraNear*cameraFar/(cameraFar-d*(cameraFar-cameraNear));}
     void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;
@@ -50,13 +50,24 @@ class RingkoPostFX {
       }
       float d=texture2D(tDepth,vUv).x;
       if(ssao>0.001&&d<.9999){float z=viewDepth(d),occ=0.;vec2 px=clamp(.032*resolution.y/z,1.5,12.)/resolution;
-       for(int i=0;i<8;i++){float a=float(i)*.785398163;vec2 o=vec2(cos(a),sin(a))*px;
+       for(int i=0;i<8;i++){float a=float(i)*2.399963;vec2 o=vec2(cos(a),sin(a))*px*(.44+float(i)*.158);
         float sd=texture2D(tDepth,vUv+o).x;float sz=viewDepth(sd);
         float diff=z-sz;
         occ+=smoothstep(.005+.001*z,.045+.003*z,diff)*(1.-smoothstep(.14,.55,diff));}
-       c*=1.-min(.28,occ*.035*ssao);}
+       c*=1.-min(.27,occ*.049*ssao)*(1.-smoothstep(44.,96.,z));}
+      if(glass>.001 && viewDepth(d)>1.8){
+        vec2 xy=vUv*2.-1.;
+        vec3 ray=normalize(vec3(xy*frustum,-1.));
+        float incidence=max(dot(sunEye,ray),0.);
+        float reflection=pow(clamp(1.-vUv.y,0.,1.),3.)*(1.-smoothstep(.66,.98,abs(xy.x)));
+        float veil=.002+.016*reflection+.022*pow(incidence,7.);
+        vec3 dash=texture2D(tDiffuse,vec2(.5+xy.x*.39,clamp(.84-vUv.y,.02,.39))).rgb;
+        c=mix(c,c*vec3(.971,.985,.984)+vec3(.95,.98,1.)*veil+min(dash,vec3(.4))*.075*reflection,glass);
+      }
       gl_FragColor=vec4(max(c,vec3(0.)),1.);
-      #include <tonemapping_fragment>
+      // r160 suppresses the automatic transform on an offscreen render target.
+      // Both paths run this exact transform once, before conversion to sRGB.
+      gl_FragColor.rgb=CustomToneMapping(gl_FragColor.rgb);
       if(encodeSrgb>.5){
        vec3 s=max(gl_FragColor.rgb,vec3(0.));
        gl_FragColor.rgb=mix(s*12.92,1.055*pow(s,vec3(1./2.4))-.055,step(vec3(.0031308),s));
@@ -142,7 +153,7 @@ class RingkoPostFX {
   this.width=this.height=0;this.hasDepth=false;this.hasLdr=false;this.samples=0;
  }
  setSize(settings){
-  const fxaa=(Number(settings?.fxaa)||0)>0,bloom=(Number(settings?.bloom)||0)>0,depth=(Number(settings?.ssao)||0)>0;
+  const fxaa=(Number(settings?.fxaa)||0)>0,bloom=(Number(settings?.bloom)||0)>0,depth=(Number(settings?.ssao)||0)>0||!!settings&&glassEnabled&&camMode===1;
   const usePost=fxaa||bloom||depth;
   const count=bloom?3:0;
   if(!usePost){this.disposeTargets();return;}
@@ -196,6 +207,13 @@ class RingkoPostFX {
      this.down.uniforms.texel.value.set(1/prev.w,1/prev.h);
      this.draw(this.down,level.read);this.soften(level.read,level.write,level.w,level.h);
     }
+   }
+   const u=this.grade.uniforms;
+   u.toneMappingExposure.value=oldExposure;
+   u.glass.value=this.hasDepth&&camMode===1&&glassEnabled?1:0;
+   if(u.glass.value){
+    u.sunEye.value.copy(trackSun()).transformDirection(camera.matrixWorldInverse);
+    u.frustum.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
    }
    this.grade.uniforms.tDiffuse.value=this.target.texture;
    this.grade.uniforms.tDepth.value=this.target.depthTexture||this.target.texture;

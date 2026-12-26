@@ -4,30 +4,25 @@
 
 # Ringko · Green Hell
 
-**v0.41**　·　Windows x64　·　单人离线计时 / Offline time trial　·　中文 / English
+**v0.49**　·　Windows x64　·　单人离线计时 / Offline time trial　·　中文 / English
 
 选一辆 GT3，从维修区驶出，或飞驰过线直接计时。沿着纽博格林 GP 赛道驶入北环，在 **25.378 km** 的一圈里追逐个人最佳。朋友比你快了两秒？交换圈速码，把对方的成绩放到驾驶界面上，看看差距出在九段中的哪一段。
 
 Pick a GT3 and head out of the pits, or take a flying start. Chase your personal best over **25.378 km** from the Nürburgring GP circuit to the Nordschleife. A friend beat you by two seconds? Trade lap codes and put their time on your HUD to see which of the nine sectors made the difference.
 
+**本版更新**　加强 BMW 的加速响应和前轮抓地，调整五处弯道边界。展开单圈成绩即可查看八处过线速度。旧版存档保留，v0.49 单独计时。
+
+**New in v0.49**　Improved BMW acceleration and front grip, revised track edges at five corners and added eight crossing speeds to lap details. Lap times are recorded separately from older versions.
+
 ## 实机截图 · Screenshots
 
-[![奔驰 #3 · 北环过弯 / Mercedes-AMG GT3 #3 cornering on the Nordschleife](docs/screenshots/amg-track.webp)](docs/screenshots/amg-track.webp)
+[![飞驰起步 · Flying start](docs/screenshots/v049-flying.jpg)](docs/screenshots/v049-flying.jpg)
 
-<table>
-<tr>
-<td width="50%" align="center" valign="top">
-<a href="docs/screenshots/porsche-cockpit.webp"><img width="100%" src="docs/screenshots/porsche-cockpit.webp" alt="Porsche #911 · Cockpit"></a><br>
-保时捷 #911 · 驾驶舱<br>Porsche #911 · Cockpit
-</td>
-<td width="50%" align="center" valign="top">
-<a href="docs/screenshots/amg-garage.webp"><img width="100%" src="docs/screenshots/amg-garage.webp" alt="Mercedes-AMG #3 · Garage"></a><br>
-奔驰 #3 · 车库<br>Mercedes-AMG #3 · Garage
-</td>
-</tr>
-</table>
+| 车库 · Garage | 维修区 · Pit lane |
+| --- | --- |
+| [![车库 · Garage](docs/screenshots/v049-garage.jpg)](docs/screenshots/v049-garage.jpg) | [![维修区 · Pit lane](docs/screenshots/v049-pit.jpg)](docs/screenshots/v049-pit.jpg) |
 
-**[查看全部 8 张实机截图 · View all 8 screenshots →](docs/screenshots.md)**
+**[查看全部截图 · View all screenshots →](docs/screenshots.md)**
 
 ## 第一次出发 · Your first lap
 
@@ -35,10 +30,10 @@ Pick a GT3 and head out of the pits, or take a flying start. Chase your personal
 2. 右键压缩包，选择「全部解压」。让 `Ringko.exe` 和 `game` 文件夹留在一起，双击 `Ringko.exe`。<br>Right-click the ZIP and choose **Extract All**. Keep `Ringko.exe` next to the `game` folder and double-click it.
 3. 第一次建议选 **飞驰起步 + 自动换挡**。正向通过起终点线就开始计时。想从维修区出发，可以选择「维修区出站」，限速 60 km/h，按顺序通过检查点，完成出站圈再计时。<br>Try **Flying start** with the automatic gearbox. Cross the line in the race direction to start timing. If you start from the **Pit lane**, observe the 60 km/h limit and pass the checkpoints in order on your out lap.
 
-| 运行条件 / Requirements | v0.41 玩家包 / Windows build |
+| 运行条件 / Requirements | v0.49 玩家包 / Windows build |
 | --- | --- |
 | 系统 / System | Windows x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) |
-| 空间 / Storage | 下载约 198 MiB，解压后约 292 MiB，另需存档和缓存空间。<br>About 198 MiB to download and 292 MiB extracted, plus space for saves and cache. |
+| 空间 / Storage | 下载约 237 MiB，解压后约 343 MiB，另需存档和缓存空间。<br>About 237 MiB to download and 343 MiB extracted, plus space for saves and cache. |
 | 连接 / Connectivity | 运行环境就绪后无需账号，可离线游玩。<br>Once WebView2 is installed, you can drive offline without an account. |
 
 横幅地图上的橙色方块是起终点，八个绿色圆点把一圈分成九段。
@@ -51,11 +46,11 @@ On the map above, the orange square marks the start/finish line. Eight green tim
 | --- | --- | --- |
 | **#3** | Mercedes-AMG GT3 | 6.2 L V8 |
 | **#911** | Porsche 911 GT3 R | 4.2 L 水平对置六缸 / Flat-six |
-| **#1** | [BMW M4 GT3 EVO](docs/screenshots/bmw-rowe.webp) | 3.0 L 双涡轮增压直列六缸 / Twin-turbo inline-six |
+| **#1** | [BMW M4 GT3 EVO](docs/screenshots.md) | 3.0 L 双涡轮增压直列六缸 / Twin-turbo inline-six |
 
-三辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。车库里还有一辆隐藏赛车。
+三辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。
 
-Each car has its own gearing, shift points and engine sound. Press **V** to switch to the cockpit and try shifting by ear. There’s a fourth car hidden in the garage.
+Each car has its own gearing, shift points and engine sound. Press **V** to switch to the cockpit and try shifting by ear.
 
 ## 跑出第一个有效圈 · Set a valid lap
 
@@ -87,6 +82,8 @@ Press **F1** for controls and **F3** for performance data. You can rebind keyboa
 
 Lap codes include the car number, lap status, total time and nine splits. They contain no account information. Imported times are unverified and never count as personal bests.
 
+若桌面启动失败，可用 Chrome 打开 `game/index.html`。浏览器和桌面版分别存档。<br>If the launcher fails, open `game/index.html` in Chrome. Browser and desktop profiles are separate.
+
 <details>
 <summary><strong>常见问题 · Troubleshooting and saves</strong></summary>
 
@@ -105,7 +102,7 @@ Lap codes include the car number, lap status, total time and nine splits. They c
 Ringko takes inspiration from the 2026 Nürburgring 24 Hours layout. It uses JavaScript for gameplay, Three.js and WebGL for graphics, and C# with WebView2 for the Windows launcher.
 
 - [驾驶物理 / Physics](src/game/physics.js) · [计时与界面 / Timing & UI](src/game/app.js) · [渲染 / Rendering](src/game/world.js) · [音频 / Audio](src/game/audio.js) · [启动器 / Launcher](src/launcher/Launcher.cs)
-- 仓库提供部分源码，缺少完整运行素材及 SDK 二进制。项目自有代码未另行授予开源许可，第三方组件见 [随附声明](src/NOTICE.md)。玩家包内的素材署名见 `game/资源来源与署名.md`。<br>This repository contains selected source code. Full assets and SDK binaries are omitted. No separate open-source license has been granted for the original code. See the [third-party notices](src/NOTICE.md) and `game/资源来源与署名.md` in the Windows ZIP for asset credits.
+- 仓库提供部分源码，缺少完整运行素材及 SDK 二进制。项目自有代码未另行授予开源许可，第三方组件见 [随附声明](src/NOTICE.md)。玩家包内的素材署名见 `资源来源与署名.md`。<br>This repository contains selected source code. Full assets and SDK binaries are omitted. No separate open-source license has been granted for the original code. See the [third-party notices](src/NOTICE.md) and `资源来源与署名.md` in the Windows ZIP for asset credits.
 - 横幅采用游戏内赛道中心线与计时点。地图数据来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，经项目重采样、平滑与绘图，采用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。<br>The banner shows the in-game centreline and timing gates. Map data by [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), resampled, smoothed and drawn for this project.
 
 </details>

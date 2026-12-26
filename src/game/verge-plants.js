@@ -4,13 +4,13 @@ function roadsidePlants(scene){
  let seed=7039;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const grassVertices=[],colours=[];
- for(let i=0;i<26;i++){
-  const a=rand()*Math.PI*2,r=.55*Math.sqrt(rand()),x=Math.cos(a)*r,z=Math.sin(a)*r;
-  const w=.006+rand()*.009,h=.065+rand()*.113,dx=Math.cos(a+1.3)*w,dz=Math.sin(a+1.3)*w;
+ for(let i=0;i<49;i++){
+  const a=rand()*Math.PI*2,r=.64*Math.sqrt(rand()),x=Math.cos(a)*r,z=Math.sin(a)*r;
+  const w=.008+rand()*.009,h=.048+rand()*.097,dx=Math.cos(a+1.3)*w,dz=Math.sin(a+1.3)*w;
   const lean=.53*h*Math.cos(a),lz=.53*h*Math.sin(a);
   const shade=.72+.28*rand();
   const tri=[[x-dx,0,z-dz],[x+dx,0,z+dz],[x+lean,h,z+lz]];
-  for(const [j,v] of [[0,.62],[1,.80],[2,1]]){grassVertices.push(...tri[j]);colours.push((.12+.032*z)*v*shade,.179*v*shade,(.053+.012*x)*v*shade);}
+  for(const [j,v] of [[0,.38],[1,.51],[2,1.21]]){grassVertices.push(...tri[j]);colours.push((.12+.032*z)*v*shade,.179*v*shade,(.053+.012*x)*v*shade);}
  }
  const grass=new T.BufferGeometry();grass.setAttribute('position',new T.Float32BufferAttribute(grassVertices,3));
  const up=new Float32Array(grassVertices.length);for(let i=1;i<up.length;i+=3)up[i]=1;
@@ -32,12 +32,12 @@ function roadsidePlants(scene){
  function record(group,point,size,angle){
   dummy.position.set(...point);dummy.scale.setScalar(size);dummy.rotation.set(0,angle,0);dummy.updateMatrix();group.push(dummy.matrix.clone());
  }
- for(let s=0;s<Course.L;s+=1.8){
+ for(let s=0;s<Course.L;s+=1.25){
   const p=Course.road.at(s),id=Math.floor(s/180);
   if(!groups.has(id))groups.set(id,{grass:[],bush:[]});const group=groups.get(id);
   for(const side of [-1,1]){
-   for(let i=0;i<3;i++){
-    const d=side*(p.w+.45+rand()**1.35*10.5);
+   for(let i=0;i<4;i++){
+    const d=side*(p.w+.58+rand()**1.52*8.7);
     if([d,d-side*.24,d+side*.24].some(offset=>Course.wheelSurface(p,s,offset,false).kind!==2))continue;
     const pt=Ground.onPath(p,d,-.015);record(group.grass,pt,.68+rand()*.99,rand()*6.28);
    }
@@ -63,7 +63,7 @@ function roadsidePlants(scene){
   poses.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.computeBoundingSphere();mesh.receiveShadow=true;scene.add(mesh);
   const c=mesh.boundingSphere.center;batches.push({mesh,cx:c.x,cz:c.z,r:mesh.boundingSphere.radius,range});
  }
- for(const g of groups.values())batch(grass,material,g.grass,170);
+ for(const g of groups.values())batch(grass,material,g.grass,103);
  // The library only ships single nettle stalks, which read as weeds rather than
  // the scrub that lines the Eifel verges. A shrub is built here instead: a dome
  // of leaf cards cut from the same atlas, with a second shell inside so the
@@ -120,10 +120,10 @@ function roadsidePlants(scene){
   // A standard material puts a sky reflection on every card seen edge-on, which
   // reads as white flecks; foliage wants a purely diffuse response.
   const bled=material.map&&bleed(material.map.image);
-  material=new T.MeshLambertMaterial({map:bled||material.map,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,color:new T.Color(.54,.68,.50)});
+  material=new T.MeshLambertMaterial({map:bled||material.map,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,color:new T.Color(.38,.57,.46)});
   // Half of every dome faces away from the sun; without a fill the shrub reads
   // as a black blob against the lit turf.
-  material.emissiveMap=material.map;material.emissive=new T.Color(.32,.48,.24);material.emissiveIntensity=.28;
+  material.emissiveMap=material.map;material.emissive=new T.Color(.32,.48,.24);material.emissiveIntensity=.15;
   const shapes=[shrubGeometry(4177,196,.47,.80),shrubGeometry(9203,170,.40,.92),shrubGeometry(3319,158,.54,.60)];
   shapes.forEach((geo,i)=>{for(const g of groups.values())batch(geo,material,g.bush.filter((_,j)=>j%shapes.length===i),330);});
  }).catch(err=>console.warn('Verge shrub:',err.message));

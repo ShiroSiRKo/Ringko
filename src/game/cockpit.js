@@ -69,7 +69,8 @@ function fitCockpit(g,carIndex){
  const status=porsche?lcd([[-.52890,.74761,-.50253],[.25851,-.00007,.96601],[.047,.034]],192):null;
  // R4: small blue timer housing in Object_70, screen faces 3278 and 3279.
  const timer=vantage?lcd([[.0398,.8068,-.1857],[-.371,.1489,.9166],[.054,.037]],256):bmw?lcd([[-.501,.754,-.3953],[.0396,.1863,.9817],[.066,.023]],256):null;
- const rtW=quality==='high'?640:512,rtH=quality==='high'?270:216;
+ const mirrorWidth=()=>quality==='ultra'?832:gfxSettings.textureDetail==='high'?704:512;
+ const rtW=mirrorWidth(),rtH=rtW*27/64;
  const target=new T.WebGLRenderTarget(rtW,rtH,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,depthBuffer:true,stencilBuffer:false});
  const lens=new T.PerspectiveCamera(43,rtW/rtH,.22,390),look=new T.Vector3(),last=new T.Vector3(1e5,0,0);
  const video=[],gain={value:1};
@@ -112,13 +113,14 @@ function fitCockpit(g,carIndex){
  g.userData.capture=()=>{
    if(!rearVideo)return;
    const now=performance.now(),pos=g.position;
-   if(now<due&&last.distanceToSquared(pos)<36&&gain.value===renderer.toneMappingExposure)return;
-   due=now+1000/(quality==='high'?30:quality==='balanced'?24:15);last.copy(pos);
+   if(now<due&&last.distanceToSquared(pos)<36&&gain.value===(postFX?.enabled&&!postFX.failed?1:renderer.toneMappingExposure))return;
+   const w=mirrorWidth();if(w!==target.width)target.setSize(w,w*27/64);
+   due=now+1000/(quality==='ultra'?40:gfxSettings.textureDetail==='high'?30:quality==='low'?15:24);last.copy(pos);
    const rot=g.quaternion;
    lens.position.set(0,1.15,2.05).applyQuaternion(rot).add(pos);
    lens.up.set(0,1,0).applyQuaternion(rot);lens.lookAt(look.set(0,-.044,1).applyQuaternion(rot).add(lens.position));
    const old=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
-   gain.value=renderer.toneMappingExposure;
+   gain.value=postFX?.enabled&&!postFX.failed?1:renderer.toneMappingExposure;
    try{
      g.visible=raceCar.visible=false;renderer.shadowMap.autoUpdate=false;
      world.sky.position.copy(lens.position);
@@ -132,13 +134,15 @@ function fitCockpit(g,carIndex){
  const deltaText=d=>d==null?'—':(d<0?'−':'+')+Math.abs(d).toFixed(3);
  const liveDelta=car=>{
    const ref=comparisonLap();if(!ref||!car.lap||car.inPit)return null;
-   const splits=Array.isArray(ref.splits)?ref.splits:[],gates=Course.gates;let previousS=0,previousT=0;
+   const splits=Array.isArray(ref.splits)?ref.splits:[],gates=Course.sectorEnds;
+   const distance=(car.s-Course.finish+Course.L)%Course.L;
+   let previousS=0,previousT=0;
    for(let i=0;i<gates.length;i++){
      const nextS=gates[i],nextT=splits[i];if(!Number.isFinite(nextT))break;
-     if(car.s<=nextS)return car.clock-(previousT+(nextT-previousT)*clamp((car.s-previousS)/Math.max(1,nextS-previousS),0,1));
+     if(distance<=nextS)return car.clock-(previousT+(nextT-previousT)*clamp((distance-previousS)/Math.max(1,nextS-previousS),0,1));
      previousS=nextS;previousT=nextT;
    }
-   if(Number.isFinite(ref.time))return car.clock-(previousT+(ref.time-previousT)*clamp((car.s-previousS)/Math.max(1,Course.L-previousS),0,1));
+   if(Number.isFinite(ref.time))return car.clock-(previousT+(ref.time-previousT)*clamp((distance-previousS)/Math.max(1,Course.L-previousS),0,1));
    return null;
  };
  const white='#e5ebee',black='#070b11',cyan='#74cfe9',green='#83ef9f',amber='#ffcd65';
@@ -190,7 +194,7 @@ function fitCockpit(g,carIndex){
    main.commit();
  }
  function auxiliary(a,delta,ref){
-   const {label,rect}=nav,clock=a.lap?lapText(a.clock):a.inPit?'PIT 60':a.armed?'START':'OUT LAP';
+   const {label,rect}=nav,clock=a.lap?lapText(a.clock):a.inPit?(Course.pitLimited(a.s)?'PIT 60':a.s<Course.pitSpeedStart?'PIT IN':'EXIT'):a.armed?'START':'OUT LAP';
    const state=a.inPit?'PIT':a.invalid||a.rewound?'INV':a.lap?'L'+String(a.lap).padStart(2,'0'):a.armed?'RDY':'OUT';
    const tint=a.inPit||a.invalid||a.rewound?amber:green;
    rect(0,0,1,1,black);
@@ -226,7 +230,7 @@ function fitCockpit(g,carIndex){
    const speed=Math.round(Math.hypot(a.u,a.v)*3.6),rpm=Math.round(a.rpm/10)*10,gear=a.gear<0?'R':a.gear||'N';
    const k=[gear,a.lap,a.inPit,a.tcCut>.07,Math.max(a.absF,a.absR)>.08,assist.tc,assist.abs,assist.bias,a.rpm>c.red*.965].join();
    const now=performance.now(),ref=comparisonLap();
-   const nk=[rearVideo,a.lap,a.inPit,a.armed,a.invalid,a.rewound,ref?.time,compareLapId].join();
+   const nk=[rearVideo,a.lap,a.inPit,a.inPit&&Course.pitLimited(a.s),a.armed,a.invalid,a.rewound,ref?.time,compareLapId].join();
    if(k===mainKey&&nk===navKey&&now<nextTick&&Math.abs(a.clock-lastClock)<.075)return;
    nextTick=now+25;
    if(k!==mainKey||rpm!==lastRPM||speed!==lastSpeed){dash(a,rpm,speed,gear);lastSpeed=speed;lastRPM=rpm;mainKey=k}
