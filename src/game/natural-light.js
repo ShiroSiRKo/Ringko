@@ -78,14 +78,14 @@ const NaturalLight=(()=>{
      sh.fragmentShader='varying vec3 crownRight;varying float needleTone;\n'+sh.fragmentShader;
      sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
        float rim=clamp((vMapUv.x-.5)*2.4,-1.,1.);
-       normal=normalize(normalize(vNormal)+rim*.70*crownRight+vec3(0.,0.,.29*(1.-rim*rim)));
+       normal=normalize(normalize(vNormal)+rim*.44*crownRight+vec3(0.,0.,.29*(1.-rim*rim)));
        // Photo alpha leaves low-luminance interiors in the spruce. Recover
        // blue sky fill beneath the canopy and light the outer crown more.
        float top=smoothstep(.05,.92,vMapUv.y);
        vec3 leaf=diffuseColor.rgb;
        float lum=dot(leaf,vec3(.22,.68,.10));
        diffuseColor.rgb=mix(leaf,vec3(lum),.18)*vec3(1.32,1.25,.90)*(.48+1.45*top)*vec3(1.+.23*needleTone,1.+.098*needleTone,1.-.13*needleTone);
-       diffuseColor.rgb+=vec3(.005,.008,.009)*(.47+.52*top);
+       diffuseColor.rgb+=vec3(.007,.011,.012)*(.54+.57*top);
      `);
    };
  }

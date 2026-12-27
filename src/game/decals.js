@@ -33,7 +33,7 @@ function trackDecals(scene){
   let widths=[...text].map(ch=>c.measureText(ch).width),total=widths.reduce((a,b)=>a+b,0);
   if(total>w*.92){px=Math.max(8,Math.floor(px*w*.92/total));c.font=FONTS[font].replace('{s}',px);
    widths=[...text].map(ch=>c.measureText(ch).width);total=widths.reduce((a,b)=>a+b,0);}
-  let x=(w-total)/2;c.textAlign='left';c.textBaseline='middle';c.fillStyle=color;
+  let x=(w-total)/2;c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
   [...text].forEach((ch,i)=>{
    const cw=widths[i];c.save();c.translate(x+cw/2,h*.52+(rand()-.5)*px*.12);c.rotate((rand()-.5)*.10);
    c.shadowColor=color;c.shadowBlur=px*.11;c.globalAlpha=.20;c.fillText(ch,0,0);
@@ -134,6 +134,52 @@ function trackDecals(scene){
  for(let i=Course.pitWallStart+4,n=0;i<Course.pitWallEnd-1;i+=3,n++){
   const p=Course.pit.pts[i],rect=banners[n%banners.length];if(!rect)continue;
   hang(rect,Course.locate(p,-4.29,.60),-Math.sin(p.yaw),Math.cos(p.yaw),3.1,.43);
+ }
+ // Small clusters of old fan paint. Keep the GP, pits and timing stripes clean.
+ // Positions are in road metres. Faded names are illustrative, not wayfinding.
+ const chalk=['#eeeadd89','#e4deca64','#e5c65d83','#d965506d','#f6f3e1a8','#94b9ce76'];
+ for(const [s,d,w,h,angle,text,ink,font='marker'] of [
+   [4794,-.8,4.4,1.8,.16,'EIFEL',0],[4800,1.9,1.8,1.8,-.24,'24',2,'impact'],
+   [4922,-1.5,2.9,1.2,-.33,'LARS',1],[7064,1.5,2.8,1.4,.31,'J + K',0],
+   [9184,1,4.3,1.3,-.12,'DANKE!',1],[9217,-1.63,3.1,2.5,.09,'24h',4],
+   [9221,1.9,2.2,1.5,-.29,'07',3,'impact'],[9232,-.5,6,1.8,.21,'GRÜNE HÖLLE',0,'cond'],
+   [9336,1,4.4,1.5,.08,'RING',1],[9354,-2.2,2.1,2.5,.19,'GT',2,'block'],
+   [11786,-1.1,3.8,1.8,-.18,'NORD',1],[11792,1,4.6,1.75,.06,'KÖLN',0],
+   [11813,-1,4,1.9,.27,'MAX',3],[12409,2.23,2.8,1.08,-.07,'FANS',1],
+   [14688,1.33,3.9,1.4,-.38,'LENA',5],[16549,-2,2.2,1.83,.08,'33',0],
+   [17708,1.42,3.67,1.65,.22,'M + K',0],[17714,-.17,5.87,2.23,-.11,'EIFEL',4],
+   [17721,-2.18,2.57,2.2,.17,'24',2,'block'],[17735,1.6,3.1,1.32,-.12,'RACE',1],
+   [18248,-1.27,4.65,1.84,.17,'RING!',4],[18251,1.95,2.67,1.6,-.14,'09',3,'impact'],
+   [18278,0,6.3,1.9,-.21,'BRÜNNCHEN',1,'cond'],[18368,1.54,4.22,1.23,.08,'HARRY',0],
+   [18391,-2.1,2.72,2.56,.34,'23',5],[18429,.87,5.1,1.76,-.19,'VOLL GAS',1],
+   [18770,-.12,5.2,1.76,-.15,'FLIEG!',0],[18775,2.24,2.4,1.08,.26,'24h',2],
+   [21043,.64,4.8,1.43,-.04,'RING',0],[21356,-1.6,3.64,1.34,.24,'EE + L',1]
+ ]){
+   if(road.at(s).w<Math.abs(d)+(w+h*Math.abs(angle))*.5)continue;
+   const r=item(w,h,67,(c,x,y)=>scrawl(c,x,y,text,chalk[ink],font),5.6);
+   stamp(r,road,s,d,w,h,angle,.014);
+ }
+ // Gravel dragged across the edge line, dirt and marbles collecting in pockets.
+ // The same atlas and road-conforming mesh as paint, with no new material.
+ const grit=Array.from({length:5},()=>item(1.16,5,104,(c,w,h)=>{
+   for(let j=0;j<580;j++){
+     const x=rand(),y=rand(),a=Math.sin(Math.PI*x)*Math.sin(Math.PI*y);
+     const smear=j<90;
+     c.globalAlpha=a*(smear?.065+rand()*.12:.31+rand()*.49);
+     c.fillStyle=smear?'#927c60':['#19191a','#2c2925','#c6b091','#302c27','#96816c'][j%5];
+     c.beginPath();c.ellipse(x*w,y*h,smear?4+rand()*14:.53+rand()*1.46,smear?8+rand()*24:1+rand()*2.35,(rand()-.5)*.9,0,7);c.fill();
+   }
+ },.4));
+ for(const [from,to,side] of [[1658,1703,-1],[2089,2153,-1],[2186,2231,1],[3768,3813,-1],
+   [4810,4836,1],[7160,7192,-1],[7941,7972,1],[9208,9235,-1],[9324,9356,1],[11766,11817,-1],
+   [12715,12757,1],[16047,16086,1],[17710,17762,-1],[18250,18293,1],[18355,18412,-1],
+   [18810,18846,-1],[21331,21382,1],[24547,24583,-1],[24598,24661,1]]){
+   for(let s=from;s<to;s+=2.93+rand()*5.3){
+     const p=road.at(s),out=Course.edgeLayers(p,s,side).outer,verge=rand()<.36;
+     const offset=p.w+(verge?out+.54:-.26-rand()*.47);
+     if(offset+.64>Course.limits(p,s,false,side))continue;
+     stamp(grit[Math.floor(rand()*grit.length)],road,s,side*offset,.65+rand()*.6,2.3+rand()*4.4,(rand()-.5)*.13,.014);
+   }
  }
  if(!pos.length)return;
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();

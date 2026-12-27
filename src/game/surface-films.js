@@ -73,6 +73,8 @@ const SurfaceFilms=(()=>{
     float grainAmount=1.-smoothstep(.35,1.25,max(fwidth(p.x),fwidth(p.y))*49.);
     float stain=.87+.10*sin(p.x*.89+p.y*3.2)+.06*cos(p.x*2.56);
     diffuseColor.rgb*=(stain+(grain-.5)*.27*grainAmount);
+    float soil52=smoothstep(.34,1.23,sin(.22*p.x+abs(p.y))+.52*sin(1.1*p.x+4.*p.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.168,.113,.059),soil52*(.27+.21*(grain-.5)*grainAmount));
     ${grid?`vec2 block=p*vec2(4.7,4.7);
     block.x+=.5*mod(floor(block.y),2.);
     vec2 tile=abs(fract(block)-.5);
@@ -110,7 +112,7 @@ const SurfaceFilms=(()=>{
      vec2 record=texture2D(imprintMap,atlasUV).rg;
      float visible=(1.-smoothstep(.83,1.02,abs(roadAcross)))*smoothstep(25.,70.,roadPos.x)*(1.-smoothstep(25300.,25370.,roadPos.x));
      diffuseColor.rgb*=1.+visible*clamp((record.r-.502)*1.08,-.22,.075);
-     diffuseColor.rgb+=vec3(.13,.13,.12)*record.g*visible;
+     diffuseColor.rgb+=vec3(.19,.185,.167)*record.g*visible;
      // Broad, stationary aggregate variations, filtered with the existing scan.
      float patchValue=texture2D(map,asphaltWorld*.023+vec2(.3,.13)).g;
      float edgeDust=smoothstep(.68,.99,abs(roadAcross));
@@ -156,9 +158,26 @@ const SurfaceFilms=(()=>{
      diffuseColor.rgb=max(vec3(.007),diffuseColor.rgb);
      diffuseColor.rgb+=vec3(.027,.018,.009)*shoulder*(1.+coarse);
 
+     // Shoulder deposits: dusty fans after excursions, then individual grit
+     // and rubber crumbs further inboard. Sample in fixed world metres.
+     float spill=texture2D(gritMap,asphaltWorld*vec2(.00138,.00272)).r;
+     float fines=texture2D(gritMap,asphaltWorld*.066).r;
+     float stripe=smoothstep(.69,1.01,abs(roadAcross)+.12*(cracks+coarse));
+     float pocket52=smoothstep(.42,.79,spill+.28*coarse+.12*cuts);
+     float dirt52=stripe*(.15+.85*pocket52)*(.48+.68*fines)*closeup;
+     float crumbs52=smoothstep(.62,.96,abs(roadAcross)+coarse*.22)*closeup;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.206,.146,.088),
+       dirt52*(.32+.36*smoothstep(.61,.91,dust))*(1.-.57*laydown));
+     diffuseColor.rgb+=vec3(.103,.077,.049)*crumbs52*smoothstep(.81,.99,fines);
+     diffuseColor.rgb*=1.-.52*crumbs52*smoothstep(.69,.95,dust)*(.55+.45*spill);
      diffuseColor.rgb+=mix(vec3(.009,.014,.021),vec3(.070,.057,.043),backlit)*pow(horizon,5.5)*(1.+.38*rubber);
     `);
-    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+.06-.21*rubber-.105*laydown+.15*bandNoise+.065*edgeDust-.12*repair*edgeWear+.25*fleck,.425,.96);");
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      // Small, filtered undulations in the reflected sky, fixed to the track.
+      vec2 slope52=vec2(sin(asphaltWorld.x*1.61+asphaltWorld.y*.84)+cracks*.92,
+        cos(asphaltWorld.y*2.26-asphaltWorld.x*.42)+coarse*.89);
+      normal=normalize(normal+mat3(viewMatrix)*vec3(slope52.x,0.,slope52.y)*.005*closeup);`);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+.06-.21*rubber-.105*laydown+.15*bandNoise+.065*edgeDust+.085*dirt52-.12*repair*edgeWear+.25*fleck,.425,.96);");
    };
   }
   const o={name:tracks[type-1],mat};owners.add(o);apply(o);return mat;

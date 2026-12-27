@@ -82,7 +82,7 @@ const TracksideProps=(()=>{
 
  // 0 · panel van · 1 · alcove motorhome · 2 · caravan · 3 · high-roof camper
  // Trackside figures use a small shared palette and instanced, tapered limbs.
- const spectators=[0x384961,0xb84131,0xddd7c7,0x394538,0x29313b,0xd79e42].map((coat,id)=>{
+ function figure(coat,id,marshal=false){
    const o=part(),skin=[0xe6ae89,0xb47e59,0xe4bb9d,0x99654a][id%4];
    function section(x,y,z,w,d,X,Y,Z,W,D,color){
      const ring=(u,v,h,a,b)=>Array.from({length:7},(_,i)=>[u+a*Math.cos(i*2*Math.PI/7),v,h+b*Math.sin(i*2*Math.PI/7)]);
@@ -90,14 +90,14 @@ const TracksideProps=(()=>{
      for(let i=0;i<7;i++){let j=(i+1)%7;quad(o,a[i],b[i],b[j],a[j],color)}
      for(let i=1;i<6;i++)push(o,[b[0],b[i+1],b[i]],color)
    }
-   const pants=id%2?0x32363b:0x354660;
+   const pants=marshal?coat:id%2?0x32363b:0x354660;
    for(const sign of [-1,1]){
      const foot=sign*(id%3===1?.15:.117);
      section(foot,0,.045,.071,.143,foot,.102,.025,.074,.117,0x242422);
      section(foot,.07,0,.069,.08,sign*.094,.87,0,.099,.123,pants);
      const up=(id===1&&sign===1)||id===5;
      section(sign*.19,1.365,0,.087,.112,sign*.274,up?1.56:1.10,.04,.066,.077,coat);
-     section(sign*.274,up?1.56:1.10,.04,.065,.073,sign*.26,up?1.80:.865,up?.148:.143,.045,.049,id%2?coat:skin);
+     section(sign*.274,up?1.56:1.10,.04,.065,.073,sign*.26,up?1.80:.865,up?.148:.143,.045,.049,marshal||id%2?coat:skin);
      section(sign*.26,up?1.78:.80,.14,.043,.055,sign*.26,up?1.88:.902,.14,.044,.051,skin);
    }
    section(0,.792,0,.193,.136,0,1.35,0,.235,.141,coat);
@@ -106,8 +106,23 @@ const TracksideProps=(()=>{
    section(0,1.49,.019,.072,.085,0,1.652,.01,.108,.114,skin);
    section(0,1.623,.003,.111,.119,0,1.716,.002,.085,.095,id%2?0x302921:coat);
    if(id%2===0)box(o,0,1.638,.113,.192,.018,.125,coat);
+   if(marshal){
+     const tape=0xe8e7c8,black=0x252a30;
+     for(const y of [.94,1.22])section(0,y,0,.232,.148,0,y+.053,0,.234,.149,tape);
+     section(0,.85,0,.211,.145,0,.906,0,.216,.146,black);
+     section(0,1.61,0,.131,.138,0,1.747,0,.088,.105,id?0xf2e8d6:0xe25319);
+     box(o,.137,1.31,.136,.085,.116,.04,black);
+     box(o,.164,1.39,.137,.013,.086,.013,black);
+     for(const sign of [-1,1]){
+       section(.11*sign,.27,0,.088,.106,.11*sign,.343,0,.091,.109,tape);
+       section(.225*sign,1.284,.01,.093,.116,.239*sign,1.23,.02,.09,.11,tape);
+       box(o,.114*sign,1.62,.005,.055,.13,.093,black);
+     }
+   }
    return finish(o);
- });
+ }
+ const spectators=[0x384961,0xb84131,0xddd7c7,0x394538,0x29313b,0xd79e42].map((coat,id)=>figure(coat,id));
+ const marshals=[figure(0xf85c15,0,true),figure(0xe54816,2,true)];
  const campers=[
   (()=>{const o=part(),h=.975;
    prism(o,[[-2.5,.36],[2.5,.36],[2.5,1.02],[2.18,1.34],[1.62,2.04],[-2.46,2.04],[-2.5,1.9]],h);
@@ -171,5 +186,5 @@ const TracksideProps=(()=>{
   }
  });
  tyreTex.wrapS=T.RepeatWrapping;
- return {spectators,campers,vanLength,vanPaint,horn,tyreStack,trolley,boardTex,boardUV,tyreTex,BOARDS};
+ return {spectators,marshals,campers,vanLength,vanPaint,horn,tyreStack,trolley,boardTex,boardUV,tyreTex,BOARDS};
 })();

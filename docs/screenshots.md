@@ -1,24 +1,40 @@
-# Ringko · Green Hell　/　v0.49
+# Ringko · Green Hell　/　v0.52
 
 [返回首页 / Home](../README.md) · [English guide](../README.en.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest)
 
 点击图片放大查看。 · Select a screenshot to enlarge it.
 
+### Hohenrain · 右弯路肩 / Kerb and grid pavers
+
+[![Hohenrain · 右弯路肩 / Kerb and grid pavers](screenshots/v052-grid.jpg)](screenshots/v052-grid.jpg)
+
+### Hohenrain · 制动区 / Service access
+
+[![Hohenrain · 制动区 / Service access](screenshots/v052-opening.jpg)](screenshots/v052-opening.jpg)
+
+### Schumacher S · 左弯 / Inside kerb
+
+[![Schumacher S · 左弯 / Inside kerb](screenshots/v052-s-gap.jpg)](screenshots/v052-s-gap.jpg)
+
+### Wippermann · 马修与岗亭 / Marshal post
+
+[![Wippermann · 马修与岗亭 / Marshal post](screenshots/v052-post2.jpg)](screenshots/v052-post2.jpg)
+
+### 驾驶舱 / Cockpit
+
+[![驾驶舱 / Cockpit](screenshots/v052-exitgrid.jpg)](screenshots/v052-exitgrid.jpg)
+
 ### 飞驰起步 / Flying start
 
-[![飞驰起步 / Flying start](screenshots/v049-flying.jpg)](screenshots/v049-flying.jpg)
-
-### Aremberg · 驾驶舱 / Cockpit
-
-[![Aremberg · 驾驶舱 / Cockpit](screenshots/v049-aremberg-seat.jpg)](screenshots/v049-aremberg-seat.jpg)
+[![飞驰起步 / Flying start](screenshots/v052-flying.jpg)](screenshots/v052-flying.jpg)
 
 ### 维修区 / Pit lane
 
-[![维修区 / Pit lane](screenshots/v049-pit.jpg)](screenshots/v049-pit.jpg)
+[![维修区 / Pit lane](screenshots/v052-pit.jpg)](screenshots/v052-pit.jpg)
 
 ### 车库 / Garage
 
-[![车库 / Garage](screenshots/v049-garage.jpg)](screenshots/v049-garage.jpg)
+[![车库 / Garage](screenshots/v052-garage.jpg)](screenshots/v052-garage.jpg)
 
 ## v0.41 历史截图 / Archived screenshots
 
