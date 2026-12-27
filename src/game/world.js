@@ -177,13 +177,15 @@ async function makeWorld(progress){
  }
  let seed=7359;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const col=new T.Color();
- const buffers={};function quad(id,a,b,c,d,color,uv=null){
+ const buffers={};function quad(id,a,b,c,d,color,uv=null,traffic=null){
   const bucket=id+'|'+Math.floor(a[0]/420)+','+Math.floor(a[2]/420);const buf=buffers[bucket]||(buffers[bucket]={p:[],c:[],uv:[]});col.set(color);
   // Concrete faces carry a tiling texture, so they are unwrapped in metres along
   // their own two edges instead of sharing the world-space mapping the walls use.
   const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l1=Math.hypot(...e1)||1,flat=Math.abs(d[1]-a[1])<.01;
   const e2=flat?[d[0]-a[0],0,d[2]-a[2]]:[0,1,0],l2=Math.hypot(...e2)||1;
   for(const [j,p] of [a,b,c,a,c,d].entries()){
+    if(id==='flags')(buf.wind??=[]).push(traffic?.[j===0||j===3||j===5?0:1]||0);
+    if(id==='kerb')(buf.traffic??=[]).push(traffic?.[j===0||j===1||j===3?0:1]||0);
     buf.p.push(...p);buf.c.push(id==='rail'?+(j===1||j===2||j===4):col.r,col.g,col.b);if(uv)buf.uv.push(...uv[[0,1,2,0,2,3][j]]);else if(id==='pitWall')buf.uv.push((p[0]*Math.sin(pit.pts[PIT_APPROACH.length+60].yaw)-p[2]*Math.cos(pit.pts[PIT_APPROACH.length+60].yaw))/2.8,p[1]/2.8);else if(id==='verge')buf.uv.push(...geoUV(p[0],-p[2]));else if(id==='bridge')buf.uv.push(((p[0]-a[0])*e1[0]+(p[1]-a[1])*e1[1]+(p[2]-a[2])*e1[2])/l1/2.8,((p[0]-a[0])*e2[0]+(p[1]-a[1])*e2[1]+(p[2]-a[2])*e2[2])/l2/2.8);
   }
  }
@@ -191,7 +193,7 @@ async function makeWorld(progress){
  function item(type,geo,color,point,scale,yaw=0,zrot=0,xrot=0){
    // Tree cards are a handful of triangles each, so a coarse grid costs almost
    // nothing in vertices and saves well over a thousand draw calls.
-   const cell=type.startsWith('forest')?600:420;const bucket=type+'|'+Math.floor(point[0]/cell)+','+Math.floor(point[2]/cell);let o=inst.get(bucket);if(!o){o={geo,items:[]};inst.set(bucket,o);}
+   const cell=type.startsWith('forest')?600:type.startsWith('fan')?162:/^venue(Gear|Service|Tyre|Hub)$/.test(type)?170:420;const bucket=type+'|'+Math.floor(point[0]/cell)+','+Math.floor(point[2]/cell);let o=inst.get(bucket);if(!o){o={geo,items:[]};inst.set(bucket,o);}
    dummy.position.set(...point);dummy.rotation.set(xrot,-yaw,zrot,'YXZ');dummy.scale.set(...scale);dummy.updateMatrix();o.items.push([dummy.matrix.clone(),color]);
  }
  function roadTexture(){
@@ -235,7 +237,7 @@ async function makeWorld(progress){
   }
   for(let k=0;k<5;k++){
    const a=k/5,b=(k+1)/5,ua=mix(u0,u1,a),ub=mix(u0,u1,b);
-   quad('flags',corner(a,0),corner(b,0),corner(b,h),corner(a,h),0xffffff,[[ua,v0],[ub,v0],[ub,v1],[ua,v1]]);
+   quad('flags',corner(a,0),corner(b,0),corner(b,h),corner(a,h),0xffffff,[[ua,v0],[ub,v0],[ub,v1],[ua,v1]],[a,b]);
   }
  }
  const railAlong=[0,0];
@@ -345,41 +347,79 @@ async function makeWorld(progress){
       const start=road.at(Course.exit);
       quad('paint',locate(start,start.w-.19,.021),locate(start,start.w-.055,.021),
        locate(q,q.w-.055,.021),locate(q,q.w-.19,.021),0xdcdad3);
-     }else make('paint',(p.w-.19)*side,(p.w-.055)*side,(q.w-.19)*side,(q.w-.055)*side,.019,.019,0xdcdad3);
+     }else{
+       // Follow tight arcs along the same path as the raised strip.
+       const n=Math.abs(p.k)>.011?6:Math.abs(p.k)>.005?3:1;
+       let last=p;
+       for(let j=1;j<=n;j++){
+         const next=j===n?q:road.at(dale+path.step*j/n);
+         quad('paint',locate(last,(last.w-.19)*side,.019),locate(last,(last.w-.055)*side,.019),
+           locate(next,(next.w-.055)*side,.019),locate(next,(next.w-.19)*side,.019),
+           DriveWear.paint(dale+path.step*(j-.5)/n,side));
+         last=next;
+       }
+     }
     }
     if(!isPit){
      const max=Course.limits(p,p.s,false,side)*side,MAX=Course.railEnd(q,side)*side;
      const stations=[dale,dale+path.step*.5,dale+path.step];
      if(stations.some(dist=>Course.edgeLayers(road.at(dist),dist,side).bands.length)){
-       const count=Math.ceil(path.step/.32);
+       const cap=Course.caps.find(c=>c.side===side&&dale<=c.b&&dale+path.step>=c.a);
+       const count=Math.ceil(path.step/(cap ? .045 : .32));
        const materials={green:'apronGreen',grid:'apronGrid',innerGrid:'apronGrid',concrete:'apronConcrete'};
        let prev=null;
        for(let k=0;k<=count;k++){
          const dist=dale+k/count*path.step,pt=road.at(dist);
-         const {bands}=Course.edgeLayers(pt,dist,side);
+         const layers=Course.edgeLayers(pt,dist,side),{bands}=layers;
          const row=bands.map(band=>{
            const {kind,start,end}=band;
            const raised=kind==='kerb'||kind==='sausage';
-           const steps=raised?8:1;
+           const steps=kind==='sausage'?16:raised?8:1;
            const at=(f)=>{
              const offset=mix(start,end,f);
              const h=kind==='kerb'?Course.curbRise(pt,dist,side,f):
-               kind==='sausage'?Course.sausageRise(end-start,f):.003;
+               kind==='sausage'?Course.shoulderHeight(pt,dist,side,layers,offset)+Course.sausageRise(end-start,f,dist):
+               Course.shoulderHeight(pt,dist,side,layers,offset);
              return locate(pt,side*(pt.w+offset),h+.006);
            };
            return {kind,raised,start,end,dist,points:Array.from({length:steps+1},(_,i)=>at(i/steps))};
          });
+         // Collapse the two ends of the yellow panel to the shared edge and
+         // close the green slivers where the panel is wider than the apron.
+         if(cap){
+           const shoulder=bands.find(b=>b.kind==='kerb').end;
+           for(const kind of ['sausage','green']){
+             if(row.some(r=>r.kind===kind))continue;
+             const x=kind==='sausage'?shoulder:layers.outer;
+             const pt3=locate(pt,side*(pt.w+x),Course.shoulderHeight(pt,dist,side,layers,x)+.006);
+             row.push({kind,raised:kind==='sausage',start:x,end:x,dist,points:Array(kind==='sausage'?17:2).fill(pt3)});
+           }
+         }
+         // Continue the same cross-section over the grass or gravel. Blend
+         // down into the terrain rather than leaving a floating apron lip.
+         if(bands.some(b=>b.kind==='kerb')){
+           const start=layers.outer,end=start+2,points=[0,.25,.78,1.4,2].map(dx=>{
+             const off=start+dx,h=Course.shoulderHeight(pt,dist,side,layers,off);
+             return locate(pt,side*(pt.w+off),h+.006-.012*Math.max(0,(dx-1.4)/.6));
+           });
+           row.push({kind:'verge',raised:false,start,end,dist,points});
+         }
          if(prev)for(const current of row){
            const before=prev.find(r=>r.kind===current.kind);
            if(!before)continue;
            const {kind,raised,points}=current,old=before.points;
            const colour=kind==='kerb'?Course.curbColour((dist+before.dist)*.5,side):kind==='sausage'?0xd7a62a:0xffffff;
            for(let j=0;j<points.length-1;j++){
-             const uv=raised?[[before.dist,j/(points.length-1)],[before.dist,(j+1)/(points.length-1)],
-               [dist,(j+1)/(points.length-1)],[dist,j/(points.length-1)]]:[[before.dist,side*before.start],[before.dist,side*before.end],
+             const uv=raised?[[before.dist,mix(before.start,before.end,j/(points.length-1))],[before.dist,mix(before.start,before.end,(j+1)/(points.length-1))],
+               [dist,mix(current.start,current.end,(j+1)/(points.length-1))],[dist,mix(current.start,current.end,j/(points.length-1))]]:[[before.dist,side*before.start],[before.dist,side*before.end],
                [dist,side*current.end],[dist,side*current.start]];
              // Cast and painted widths come from the same bands used by the tyre.
-             quad(materials[kind]||'kerb',old[j],old[j+1],points[j+1],points[j],colour,uv);
+             if(kind==='verge')quad('verge',old[j],old[j+1],points[j+1],points[j],0xffffff);
+             else {
+                const k=side===-1?0:2;
+                const passes=raised?[DriveWear.at(before.dist,k),DriveWear.at(dist,k)]:null;
+                quad(materials[kind]||'kerb',old[j],old[j+1],points[j+1],points[j],colour,uv,passes);
+              }
            }
          }
          prev=row;
@@ -397,9 +437,9 @@ async function makeWorld(progress){
      }
      if(Course.hasRail(dale,side)){
       const {face,fence,beams,cover}=Course.barrierStyle(dale,side);
-      const apexWall=face==='apexWall';
-      const concrete=face==='wall'||face==='parapet'||apexWall,tyres=face==='tyres',painted=face==='paint';
-      const back=tyres?.58:0,top=concrete?1.03:beams===3?1.24:.91;
+      const apexWall=face==='apexWall',bmw=face==='bmw',closure=face==='closure';
+      const concrete=face==='wall'||face==='parapet'||apexWall||bmw||closure,tyres=face==='tyres',painted=face==='paint';
+      const back=tyres?.58:0,top=bmw?2.04:concrete?1.03:beams===3?1.24:.91;
       const h=fence?top+1.92:top,along=railAlong[side<0?0:1];
       const profile=railProfiles.get(path)[side<0?0:1],vertical=f=>profile.height(i,f);
       const frame=railFrame(p,q,max,MAX,vertical);
@@ -416,7 +456,15 @@ async function makeWorld(progress){
        const start=pad(0,0,0);NaturalLight.stamp(start[0],start[2],3.7,85);
       }else if(concrete){
        const wall=railFrame(p,q,max+a,MAX+a,vertical);
-       blockFace(wall,side,top,'bridge',0xffffff);
+       blockFace(wall,side,top,closure?'wallPaint':'bridge',closure?colour:0xffffff);
+       if(bmw){
+         const banner=(t,y)=>wall(t,-.012,y);
+         quad('mLink',banner(0,-.04),banner(1,-.04),banner(1,top),banner(0,top),
+           0xffffff,[[1,0],[0,0],[0,1],[1,1]]);
+         quad('wallPaint',wall(0,0,top+.004),wall(1,0,top+.004),wall(1,.45,top+.004),wall(0,.45,top+.004),0x191a20);
+         // Seal the face at both ends of each short module.
+         quad('wallPaint',wall(0,0,-.06),wall(0,.42,-.06),wall(0,.42,top),wall(0,0,top),0x252a30);
+       }
        if(apexWall){
         const inner=-side*.012;
         for(let k=0;k<2;k++){
@@ -654,7 +702,7 @@ async function makeWorld(progress){
  const vegetation=roadsidePlants(s);
  SurfaceFilms.correctVerges(Course);
  const pavementTexture=roadTexture();
- Ground.draw(s,terrainMap,pavementTexture,nearest);
+ const vergeMat=Ground.draw(s,terrainMap,pavementTexture,nearest);
  const markings=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,envMapIntensity:.39,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  // Weather the painted edge and grid boxes in world space. Reuse the
  // existing aggregate map, so a vehicle crossing a line sees no moving grain.
@@ -665,13 +713,24 @@ async function makeWorld(progress){
      float wear=texture2D(paintAggregate,paintWorld*.54).g;
      float fading=texture2D(paintAggregate,paintWorld*.087).g;
      float age=clamp((wear-.027)*3.2+(fading-.04)*1.4,-.10,.22);
+     diffuseColor.rgb*=1.-.33*smoothstep(.062,.16,wear+fading*.39)*(1.-smoothstep(7.,48.,length(vViewPosition)));
      diffuseColor.rgb*=1.-(.11+age)*smoothstep(.29,.66,diffuseColor.g);
    `);
  };
  NaturalLight.contact(markings);
  const apronGreen=SurfaceFilms.runoff(1),apronGrid=SurfaceFilms.runoff(2),apronConcrete=SurfaceFilms.runoff(3);
  const railPaint=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.29,envMapIntensity:.48,side:T.DoubleSide});
- railPaint.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ railPaint.onBeforeCompile=sh=>{
+   sh.vertexShader='varying vec3 sheet53;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsheet53=position;');
+   sh.fragmentShader='varying vec3 sheet53;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float marks53=dot(sheet53.xz,vec2(.823,1.36));
+   float dirt53=smoothstep(.05,.94,.47*sin(marks53*.93)+.39*cos(marks53*3.7+sheet53.y*.32)+.27*sin(sheet53.y*19.4));
+   float range53=1.-smoothstep(12.,76.,length(vViewPosition));
+   float strike=smoothstep(.26,.73,sin(marks53*.33)*.65+.25*cos(marks53*.71));
+   float scrape=abs(fract(sheet53.y*2.45-marks53*.053+.025*sin(marks53*1.32))-.48);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.065,.053,.043),dirt53*range53*.63);
+   diffuseColor.rgb*=1.-.74*strike*range53*(1.-smoothstep(.019,.105+fwidth(scrape),scrape));
+   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    vec3 skyUp=viewMatrix[1].xyz;
    normal=normalize(normal-skyUp*dot(skyUp,normal)*mix(.39,.91,smoothstep(14.,68.,length(vViewPosition))));`);};
  const railSteel=new T.MeshStandardMaterial({color:0xa2a7a9,roughness:.52,metalness:.56,envMapIntensity:.78,side:T.DoubleSide});
@@ -708,6 +767,39 @@ async function makeWorld(progress){
  }
  const stripeTexture=new T.CanvasTexture(stripeMap);stripeTexture.colorSpace=T.SRGBColorSpace;
  stripeTexture.wrapS=T.RepeatWrapping;stripeTexture.anisotropy=8;
+ // Layout artwork drawn at runtime. A low tricolour impact strip sits
+ // below a continuous black sponsor fascia, independent of the fence behind.
+ function linkArtwork(){
+   const cv=document.createElement('canvas');cv.width=1024;cv.height=384;
+   const c=cv.getContext('2d');
+   c.fillStyle='#1e2024';c.fillRect(0,0,1024,384);
+   for(let i=0;i<3;i++){
+     c.fillStyle=['#60bce2','#193672','#ce2739'][i];c.fillRect(342*i,212,342,172);
+   }
+   c.save();c.translate(286,105);
+   c.fillStyle='#fafafa';c.beginPath();c.arc(0,0,90,0,7);c.fill();
+   c.fillStyle='#101318';c.beginPath();c.arc(0,0,87,0,7);c.fill();
+   for(let i=0;i<4;i++){
+     c.fillStyle=i%2?'#f8f8f4':'#2695cf';
+     c.beginPath();c.moveTo(0,0);c.arc(0,0,57,i*Math.PI/2,(i+1)*Math.PI/2);c.fill();
+   }
+   c.strokeStyle='#eeeeee';c.lineWidth=2;c.beginPath();c.arc(0,0,58,0,7);c.stroke();
+   c.textAlign='center';c.font='bold 24px Arial';c.fillStyle='#fafafa';
+   for(const [i,ch] of [...'BMW'].entries()){c.save();c.rotate((i-1)*.84);c.fillText(ch,0,-64);c.restore()}
+   c.restore();c.save();c.transform(1,0,-.44,1,548,42);
+   for(let j=0;j<3;j++){c.fillStyle=['#68bfe7','#365295','#de283e'][j];c.fillRect(j*36,0,32,125)}
+   c.fillStyle='#fafafa';c.font='1000 177px Arial Black,Arial';c.fillText('M',104,125);c.restore();
+   let seed=5251;
+   for(let i=0;i<2100;i++){
+     seed=Math.imul(seed,1664525)+1013904223|0;
+     const t=(seed>>>0)/4294967296;c.fillStyle='rgba(38,32,24,'+(.04+.27*t)+')';
+     c.fillRect((seed>>>11)%1024,384-196*(1-t)**2,3+20*t,1+3*t);
+   }
+   weatherPanel(cv,54,true);
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+   return new T.MeshLambertMaterial({map,side:T.DoubleSide});
+ }
+ const linkSponsor=linkArtwork();
  const apexPaint=new T.MeshStandardMaterial({map:stripeTexture,roughness:.84,side:T.DoubleSide});
  // Seating under a cantilever roof sits in permanent shade; without a bounce term
  // the tiers read as a black slab instead of a stand full of blue seats.
@@ -715,22 +807,65 @@ async function makeWorld(progress){
  standMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.24;');};
  const boardMat=new T.MeshLambertMaterial({map:TracksideProps.boardTex,side:T.DoubleSide});
  const tyreMat=new T.MeshLambertMaterial({map:TracksideProps.tyreTex,side:T.DoubleSide});
+ const fanTime={value:0},fanTarget={value:new T.Vector2()};
+ const cloth=CrowdAtlas.flagMat.clone(),prior=CrowdAtlas.flagMat.onBeforeCompile;
+ cloth.onBeforeCompile=(sh,r)=>{
+   prior.call(cloth,sh,r);
+   sh.uniforms.waveTime=fanTime;
+   sh.vertexShader='attribute float flutter;uniform float waveTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     if(waveTime>0.){
+       float wind=dot(position.xz,vec2(.19,.24))-waveTime*4.6+flutter*6.;
+       transformed+=flutter*vec3(.109*sin(wind),.043*sin(1.35*wind),.086*cos(wind));
+     }`);
+ };
+ const movingFan=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+ movingFan.onBeforeCompile=sh=>{
+   sh.uniforms.gestureTime=fanTime;sh.uniforms.fanTarget=fanTarget;
+   sh.vertexShader='attribute float pose;uniform float gestureTime;uniform vec2 fanTarget;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     if(gestureTime>0.&&position.y>.83){
+       vec2 origin=instanceMatrix[3].xz;
+       float seed=dot(origin,vec2(2.95,1.32));
+       float t=gestureTime*(2.9+.94*sin(seed))+seed;
+       if(pose==1.&&position.y>1.42&&position.x>.177){
+         float turn=.31*sin(t)*(.68+.32*sin(t*.71));
+         vec2 local=position.xy-vec2(.19,1.37);
+         transformed.xy=vec2(.19,1.37)+mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*local;
+       }else if(pose==5.&&position.y>1.4){
+         float reach=smoothstep(1.41,1.69,position.y);
+         transformed.xy+=reach*vec2(.086*sin(.72*t),-.045+.044*sin(t));
+       }else if(pose==3.||pose==7.){
+         // Pan a camera or phone from the waist as the car passes.
+         vec2 car=fanTarget-origin;
+         float influence=1.-smoothstep(32.,87.,length(car));
+         float facing=dot(car,instanceMatrix[2].xz);
+         float side=dot(car,instanceMatrix[0].xz);
+         float target=clamp(side/max(8.,facing),-1.,1.);
+         float turn=(influence*target*.71+.074*sin(t*.36))*smoothstep(.86,1.06,position.y);
+         transformed.xz=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*transformed.xz;
+       }
+     }
+   `);
+ };
  const camperMat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
  const paMat=new T.MeshLambertMaterial({flatShading:true,side:T.DoubleSide});
  const kerbPaint=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,envMapIntensity:.34,side:T.DoubleSide});
  kerbPaint.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 blockPos;varying vec2 kerbMetres;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nblockPos=position;kerbMetres=uv;');
-  shader.fragmentShader='varying vec3 blockPos;varying vec2 kerbMetres;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.vertexShader='attribute float passes;varying float hitCount;varying vec3 blockPos;varying vec2 kerbMetres;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhitCount=passes;blockPos=position;kerbMetres=uv;');
+  shader.uniforms.scuffMap={value:SurfaceFilms.scuffs};
+  shader.fragmentShader='uniform sampler2D scuffMap;varying float hitCount;varying vec3 blockPos;varying vec2 kerbMetres;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 q=blockPos.xz*34.;float tex=fract(sin(dot(floor(q),vec2(89.43,17.23)))*19314.47);
    float alias=1.-smoothstep(.35,1.6,max(fwidth(q.x),fwidth(q.y)));
    float u=kerbMetres.x,v=kerbMetres.y;
-   float track52=.47+.25*sin(u*.36)+.12*sin(u*.82);
-   float rub52=(1.-smoothstep(.065,.26,abs(v-track52)))*smoothstep(-.28,.85,sin(.61*u+v*.54));
-   float edge52=smoothstep(.44,1.,v+.10*sin(u*2.8))*smoothstep(-.95,.48,sin(u*.19)+.53*cos(u*1.3));
-   float scuff=.085+.068*sin(dot(blockPos.xz,vec2(1.35,-1.12)));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.15,.14),scuff+.26*alias*smoothstep(.66,.99,tex))*(.74+.08*sin(dot(blockPos.xz,vec2(.81,.65))));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.192,.126,.067),edge52*(.49+.35*(tex-.5)*alias));
-   diffuseColor.rgb*=1.-.34*rub52;
+   // Do not stamp the same tread into every painted block. Rubber comes
+   // and goes over several slabs, at a range of angles and widths.
+   float marks=texture2D(scuffMap,vec2(u/96.,v/9.)+vec2(.21,.53)).r;
+   float crossMarks=texture2D(scuffMap,vec2(u*.0171,-v*.122+u*.00257)).r;
+   float grain=(tex-.5)*alias;
+   float shoulder=hitCount*(.195+1.16*marks+1.12*crossMarks+.22*grain)*
+     (1.-smoothstep(.25,1.78,v)*.68);
+   float edgeFlake=alias*smoothstep(.79,.995,tex);
+   diffuseColor.rgb*=.84+.074*sin(dot(blockPos.xz,vec2(.81,.65)))+.135*grain;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.017,.016,.015),clamp(shoulder+.14*edgeFlake,0.,.91));
    float nick52=1.-smoothstep(.002,.013+fwidth(u),abs(fract(u*.5+.5)-.5));
    diffuseColor.rgb*=1.-.31*nick52*(1.-smoothstep(.035,.24,fwidth(u)));`);
  };
@@ -808,15 +943,28 @@ async function makeWorld(progress){
  seed=savedForestSeed;
  // Older crowd and camper coordinates predate the surveyed barriers.
  function insideRunoff(x,z,clearance){
-   const [distance,point]=nearest(x,z,1,true);
-   if(!point||distance>38)return false;
-   const s=point.s;
-   if(!(s>1470&&s<1925||s>3680&&s<3970||s>7790&&s<8100||
-        s>11540&&s<11980||s>18170&&s<18600))return false;
    const hit=Course.projectRoad(x,z);
    if(!hit)return false;
    const side=hit.d<0?-1:1;
-   return Math.abs(hit.d)<Course.limits(hit.p,hit.s,false,side)+clearance;
+   let limit=Course.limits(hit.p,hit.s,false,side);
+   // The service entrance has two barriers. A return lane behind the
+   // near barrier is still part of the recovery area, not a spectator zone.
+   if(side<0&&hit.s>=24525&&hit.s<=Course.serviceEnd)limit=Math.max(limit,24);
+   return hit.gap<limit+clearance;
+ }
+ const watching=new Map(),groups={plots:0,seats:0,spectators:0,flags:0};
+ s.userData.camps=groups;
+ function reserve(x,z){
+   const k=Math.floor(x/2)+','+Math.floor(z/2);
+   if(!watching.has(k))watching.set(k,[]);
+   watching.get(k).push([x,z]);
+ }
+ function space(x,z,margin){
+   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+     const k=(Math.floor(x/2)+i)+','+(Math.floor(z/2)+j);
+     if(watching.get(k)?.some(([u,v])=>(x-u)**2+(z-v)**2<margin*margin))return false;
+   }
+   return true;
  }
  // Nearby spectators use instanced meshes. Retain atlas cards on distant hillsides.
  {
@@ -825,13 +973,14 @@ async function makeWorld(progress){
    const x=data[i]*.25,z=data[i+1]*.25,yaw=data[i+2]*.01,code=data[i+3];
    if(insideRunoff(x,z,1.25))continue;
    const h=Ground.heightAt(x,z);if(!Number.isFinite(h))continue;
+   reserve(x,z);
    const tx=-Math.sin(yaw),tz=Math.cos(yaw),w=.43*(.88+rnd()*.22),tall=1.74*(.93+rnd()*.13);
    const pick=cells[code%cells.length],strip=Math.floor(pick/CrowdAtlas.CELLS),cell=pick%CrowdAtlas.CELLS;
    const u0=cell/CrowdAtlas.CELLS,u1=u0+1/CrowdAtlas.CELLS,v0=1-(strip+1)/CrowdAtlas.STRIPS,v1=1-strip/CrowdAtlas.STRIPS;
    const a=[x-tx*w,h-.04,-z-tz*w],b=[x+tx*w,h-.04,-z+tz*w];
    const [range,viewPoint]=nearest(x,z,1,true);
    if(viewPoint&&range<23){
-     const model=pick%TracksideProps.spectators.length;
+     const model=pick%11===0?7:pick%6;
      const toward=Math.atan2(x-viewPoint.x,z-viewPoint.z)+Math.sin(i)*.37;
      item('fan'+model,TracksideProps.spectators[model],0xffffff,[x,h-.03,-z],[w*2.36,tall/1.71,w*2.36],toward);
    }else quad('crowd',a,b,[b[0],b[1]+tall,b[2]],[a[0],a[1]+tall,a[2]],0xffffff,[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
@@ -873,7 +1022,7 @@ async function makeWorld(progress){
     const st=start+i*8+rnd()*5,p=road.at(st);
     const d=side*(Course.limits(p,st,false,side)+5+rnd()*10);
     const c=locate(p,d),x=c[0],z=-c[2],w=2.55+rnd()*1.4,yaw=p.yaw+(rnd()-.5)*1.15;
-    if(!Number.isFinite(c[1])||occupied.some(([xx,zz])=>(x-xx)**2+(z-zz)**2<25))continue;
+    if(!Number.isFinite(c[1])||insideRunoff(x,z,w*.72+1)||occupied.some(([xx,zz])=>(x-xx)**2+(z-zz)**2<25))continue;
     const co=Math.cos(yaw),si=Math.sin(yaw),corners=[];
     for(const a of [-.47,.47])for(const b of [-.47,.47]){
      const xx=x+w*(a*co-b*si),zz=z-w*(a*si+b*co);
@@ -884,7 +1033,79 @@ async function makeWorld(progress){
     const top=Math.max(...hs)+1.89,color=campColors[Math.floor(rnd()*campColors.length)];
     item('campCanopy',roof,color,[x,top,-z],[w,w,w],yaw);
     for(const [xx,y,zz] of corners)item('campLeg',cube,0x929899,[xx,(y+top)*.5,-zz],[.044,top-y,.044]);
-    occupied.push([x,z]);
+    // Pack normal-sized furniture under the existing tents. Each leg
+   // terminates at ground level, even on sloping spectator embankments.
+   const spot=(a,b)=>[x+a*co-b*si,z-a*si-b*co];
+   const gear=(a,b,y,width,height,depth,paint,tilt=0)=>{
+     const [u,v]=spot(a,b),base=Ground.heightAt(u,v);
+     if(!Number.isFinite(base))return;
+     item('venueGear',cube,paint,[u,base+y,-v],[width,height,depth],yaw,0,tilt);
+   };
+   // Hem, diagonal braces and an occasional windbreak rather than a
+   // square pyramid on four legs. Keep the front open toward the track.
+   const hem=(u,v,dy,a,b,t,paint,roll=0)=>{
+     const [xx,zz]=spot(u,v);
+     item('venueGear',cube,paint,[xx,top+dy,-zz],[a,b,t],yaw,roll);
+   };
+   for(const k of [-1,1]){
+     hem(0,k*w*.486,-.087,w,.181,.04,color);
+     hem(k*w*.486,0,-.087,.04,.181,w,color);
+     for(const j of [-1,1])hem(k*(w*.47-.217),j*w*.469,-.327,.029,.603,.029,0xc3c4bd,-k*.79);
+   }
+   if(i%3===1)hem(side*w*.467,0,-.863,.037,1.66,w*.93,0x969994);
+   const path=(u,v)=>{const [xx,zz]=spot(u,v);return [xx,-zz]};
+   const far=side*(w*.64),near=-side*(w*.91);
+   SurfaceFilms.site([path(far,-w*.62),path(near,-w*.51),path(near,w*.39),path(far,w*.54)]);
+   NaturalLight.stamp(x,-z,w*.96,141);
+   groups.plots++;
+   const tabletop=Math.max(...hs)*.36+c[1]*.64+.73;
+   item('venueGear',cube,0xa5825e,[x,tabletop,-z],[1.54,.077,.61],yaw);
+   for(const a of [-.69,.69])for(const b of [-.22,.22]){
+     const [u,v]=spot(a,b),bottom=Ground.heightAt(u,v);
+     if(Number.isFinite(bottom)&&bottom<tabletop)item('venueGear',cube,0x494d4c,[u,(tabletop+bottom)/2,-v],[.048,tabletop-bottom,.048],yaw);
+   }
+   for(const sign of [-1,1]){
+     gear(-.23,sign*.667,.45,.48,.078,.43,color);
+     gear(-.23,sign*.89,.689,.48,.463,.065,color,sign*.18);
+     for(const a of [-.41,-.05])gear(a,sign*.667,.219,.038,.465,.046,0x565a5c,sign*.38);
+   }
+   gear(.91,.62,.207,.49,.414,.35,i%2?0x2a5675:0xb5412f);
+   gear(.91,.62,.428,.53,.058,.38,0xe6e4d3);
+   for(let j=0;j<3;j++)item('venueGear',cube,j%2?0x924936:0x609080,[x+.24*j*co,tabletop+.135,-z+.24*j*si],[.068,.208,.072],yaw);
+   if(i%2===0){
+     const [u,v]=spot(-.95,-.49),h=Ground.heightAt(u,v);
+     if(Number.isFinite(h))item('fan3',TracksideProps.spectators[3],0xfaf9ef,[u,h,-v],[1,1,1],yaw+side*Math.PI*.5);
+   }
+   // Longer flagpoles over the roofs, not a separate flag per person.
+   if(i%3===0){
+     const [u,v]=spot(side*w*.421,-.46*w),h=Ground.heightAt(u,v),saved=seed;
+     if(Number.isFinite(h)){
+       supporterFlag([u,h,-v],co,si,1.73,.94,top-h+1.17+.44*Math.cos(st));
+       groups.flags++;
+     }
+     seed=saved;
+   }
+   // Small groups watch from the rail side of occupied campsite plots.
+   const gap=Course.limits(p,st,false,side);
+   const friends=3+Math.floor(3.4*(1+Math.sin(st*.83)));
+   for(let j=0;j<friends;j++){
+     const back=j>=4,seat=!back&&(j+i)%4===2;
+     const key=st+((j%4)-1.65)*1.034+.26*Math.cos(st+j*8)+(back?.43:0);
+     const edge=road.at(key);
+     const stand=side*(Math.max(gap,Course.limits(edge,key,false,side))+2.77+.41*Math.cos(j*3+i)+(back?1.42:0));
+     const at=locate(edge,stand),[u,h,mz]=at,v=-mz;
+     if(!Number.isFinite(h)||Math.hypot(x-u,z-v)<w*.8||insideRunoff(u,v,1.43)||
+       !space(u,v,seat?.96:.74)||occupied.some(([a,b])=>(u-a)**2+(v-b)**2<6.5))continue;
+     const rise=Ground.heightAt(u+.33,v)-Ground.heightAt(u-.33,v);
+     const model=seat&&Math.abs(rise)<.1?6:[3,4,1,7,0,5,2,0,7][(j+i+Math.floor(start/35))%9];
+     const facing=edge.yaw+side*Math.PI*.5+.33*Math.sin(j*7+i);
+     const tint=[0xffffff,0xf9ebe0,0xd0d6d9,0xeee9c9][(i+j)%4];
+     item('fan'+model,TracksideProps.spectators[model],tint,at,[1,.92+.12*((i+j)%3)/2,1],facing);
+     reserve(u,v);groups.spectators++;
+     if(model===6)groups.seats++;
+     NaturalLight.stamp(u,mz,1.36,92);
+   }
+   occupied.push([x,z]);
    }
   }
  }
@@ -958,7 +1179,7 @@ async function makeWorld(progress){
  for(const b of city.values()){
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3));geo.setAttribute('color',new T.Float32BufferAttribute(b.c,3));geo.computeVertexNormals();
    if(b.garage||b.category)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
-   const building=new T.Mesh(geo,b.garage?garageFace:architecture.facades[b.category]||(b.roof?plain:cladding));building.castShadow=building.receiveShadow=true;s.add(building);
+   const building=new T.Mesh(geo,b.garage?garageFace:architecture.facades[b.category]||(b.roof?plain:cladding));building.userData.city=true;building.castShadow=building.receiveShadow=true;s.add(building);
  }
  // Mercedes-AMG T4a. The LoD2 roof at this surveyed point is at 629.89 m.
  {
@@ -1027,21 +1248,51 @@ async function makeWorld(progress){
  }
  await progress(5);
  const venue=buildGrandPrix(s,quad,item);
+ // A shared, mipmapped service sign atlas for the whole GP infield.
+ const signs=document.createElement('canvas');signs.width=768;signs.height=512;
+ const letter=signs.getContext('2d');
+ ['MEDIA CENTRE','SERVICE','BROADCAST','TECHNIK'].forEach((text,i)=>{
+   const y=i*128;
+   letter.fillStyle=['#303c48','#21415a','#353c45','#414e46'][i];letter.fillRect(0,y,768,128);
+   letter.fillStyle='#d5d8cb';letter.fillRect(0,y,118,128);
+   letter.fillStyle='#222933';letter.font='800 78px Arial';letter.fillText(String(i+1).padStart(2,'0'),15,y+91);
+   letter.fillStyle='#e7e6dd';letter.font='700 italic 68px Arial';letter.fillText(text,155,y+87,555);
+   letter.fillStyle='#c73e29';letter.fillRect(737,y,31,128);
+ });
+ const fasciaMap=new T.CanvasTexture(signs);fasciaMap.colorSpace=T.SRGBColorSpace;fasciaMap.anisotropy=4;
+ const serviceSign=new T.MeshLambertMaterial({map:fasciaMap,side:T.DoubleSide});
+ const serviceFinish=new T.MeshLambertMaterial({flatShading:true});
+ serviceFinish.onBeforeCompile=sh=>{
+   sh.uniforms.aggregate={value:pavementTexture};
+   sh.vertexShader='varying vec3 surfacePos;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\nsurfacePos=(instanceMatrix*vec4(position,1.)).xyz;');
+   sh.fragmentShader='varying vec3 surfacePos; uniform sampler2D aggregate;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     vec2 wall=vec2(surfacePos.x+.71*surfacePos.z,surfacePos.y);
+     float dirt=texture2D(aggregate,wall*vec2(.47,.033)).g;
+     float erosion=texture2D(aggregate,wall*.85).r;
+     diffuseColor.rgb*=clamp(.95+(dirt-.037)*2.1+(erosion-.036)*1.8,.68,1.17);`);
+ };
+ s.userData.compounds=raceWeekend(item,cube,SurfaceFilms.site,(label,a,b,c,d)=>{
+   const y=1-label/4;
+   quad('venueServiceSign',a,b,c,d,0xffffff,[[0,y-.243],[1,y-.243],[1,y-.007],[0,y-.007]]);
+ });
  for(const [id,b] of Object.entries(buffers)){
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3));geo.setAttribute('color',new T.Float32BufferAttribute(b.c,3));if(b.uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));geo.computeVertexNormals();
+   if(b.wind)geo.setAttribute('flutter',new T.Float32BufferAttribute(b.wind,1));
+   if(b.traffic)geo.setAttribute('passes',new T.Float32BufferAttribute(b.traffic,1));
    if(id.startsWith('rail|'))geo.setAttribute('fold',geo.getAttribute('color'));
    if(id.startsWith('wireFence'))geo.setAttribute('fenceUV',geo.getAttribute('uv'));
-   const part=new T.Mesh(geo,id.startsWith('pitLED')?services.lamp:id.startsWith('boxBrands')?services.fascia:id.startsWith('bayDoor')?bayDoor:id.startsWith('bayGlass')?bayGlass:id.startsWith('bayPlate')?bayPlate:id.startsWith('wireFence')?fenceWire:id.startsWith('pitWall')?barrierConcrete:id.startsWith('bridge')?bridgeConcrete:id.startsWith('seats')||id.startsWith('bleachers')||id.startsWith('standRoof')||id.startsWith('fascia')?standMat:id.startsWith('crowd')?CrowdAtlas.peopleMat:id.startsWith('flags')?CrowdAtlas.flagMat:id.startsWith('apronGreen')?apronGreen:id.startsWith('apronGrid')?apronGrid:id.startsWith('apronConcrete')?apronConcrete:id.startsWith('apexWall')?apexPaint:id.startsWith('railPaint')||id.startsWith('wallPaint')?railPaint:id.startsWith('rail')?railSteel:id.startsWith('gantry')?gantrySteel:id.startsWith('kerb')?kerbPaint:id.startsWith('boards')?boardMat:id.startsWith('tyres')?tyreMat:markings);part.name=id;part.receiveShadow=true;part.castShadow=/^(rail|pitWall|standRoof|fascia|bleachers|bridge|gantry|awning)/.test(id);s.add(part);
+   const part=new T.Mesh(geo,id.startsWith('venueServiceSign')?serviceSign:id.startsWith('mLink')?linkSponsor:id.startsWith('verge|')?vergeMat:id.startsWith('pitLED')?services.lamp:id.startsWith('boxBrands')?services.fascia:id.startsWith('bayDoor')?bayDoor:id.startsWith('bayGlass')?bayGlass:id.startsWith('bayPlate')?bayPlate:id.startsWith('wireFence')?fenceWire:id.startsWith('pitWall')?barrierConcrete:id.startsWith('bridge')?bridgeConcrete:id.startsWith('seats')||id.startsWith('bleachers')||id.startsWith('standRoof')||id.startsWith('fascia')?standMat:id.startsWith('crowd')?CrowdAtlas.peopleMat:id.startsWith('flags')?cloth:id.startsWith('apronGreen')?apronGreen:id.startsWith('apronGrid')?apronGrid:id.startsWith('apronConcrete')?apronConcrete:id.startsWith('apexWall')?apexPaint:id.startsWith('railPaint')||id.startsWith('wallPaint')?railPaint:id.startsWith('rail')?railSteel:id.startsWith('gantry')?gantrySteel:id.startsWith('kerb')?kerbPaint:id.startsWith('boards')?boardMat:id.startsWith('tyres')?tyreMat:markings);part.name=id;part.receiveShadow=true;part.castShadow=/^(rail|pitWall|standRoof|fascia|bleachers|bridge|gantry|awning)/.test(id);s.add(part);
  }
  for(const [bucket,obj] of inst){
    const far= bucket.startsWith('forestFar'),tree=bucket.startsWith('forest');
-   const batch=new T.InstancedMesh(obj.geo,tree?(far?farCards:cards)[Number(bucket.charAt(far?9:6))]:(bucket.startsWith('camper')||bucket.startsWith('fan'))?camperMat:bucket.startsWith('pa')?paMat:new T.MeshLambertMaterial({flatShading:true,side:bucket.startsWith('campCanopy')?T.DoubleSide:T.FrontSide}),obj.items.length);
+   const batch=new T.InstancedMesh(obj.geo,tree?(far?farCards:cards)[Number(bucket.charAt(far?9:6))]:bucket.startsWith('venueService|')?serviceFinish:/^fan[1357]\|/.test(bucket)?movingFan:(bucket.startsWith('camper')||bucket.startsWith('fan'))?camperMat:bucket.startsWith('pa')?paMat:new T.MeshLambertMaterial({flatShading:true,side:bucket.startsWith('campCanopy')?T.DoubleSide:T.FrontSide}),obj.items.length);
    obj.items.forEach(([m,c],i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,c instanceof T.Color?c:new T.Color(c))});
-   batch.castShadow=!far;batch.receiveShadow=!far;batch.computeBoundingSphere();s.add(batch);if(far)farForest.push(batch);
+   batch.name=bucket;batch.castShadow=!far&&!bucket.startsWith('fan')&&!bucket.startsWith('venueGear');batch.receiveShadow=!far;batch.computeBoundingSphere();s.add(batch);if(far)farForest.push(batch);
  }
  trackDecals(s);
  const dir=lightOffset.clone().normalize(),right=new T.Vector3(dir.z,0,-dir.x).normalize();
- return {scene:s,sky,details:NaturalLight.details(s),sun:s.userData.sun,lightOffset,lightFrame:{right,up:dir.cross(right),focus:new T.Vector3()},vegetation,farForest,venue};
+ return {scene:s,sky,fanTime,fanTarget,details:NaturalLight.details(s),sun:s.userData.sun,lightOffset,lightFrame:{right,up:dir.cross(right),focus:new T.Vector3()},vegetation,farForest,venue};
 }
 
 

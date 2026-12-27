@@ -2,6 +2,17 @@
 
 [首页 / Home](README.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest) · [全部版本 / All releases](https://github.com/ShiroSiRKo/Ringko/releases)
 
+## v0.56
+
+- 放大 Veedol 左弯黄色防切弯路肩，保留红白路肩的可用宽度。增加局部胎胶、擦痕和北环车迷涂鸦。
+- 仪表复用图形，修复改键残留、暂停操作、单独开启 MSAA 或挡风玻璃效果时的显示问题，以及渲染中断后备用入口被遮挡的问题。保留旧存档，v0.56 单独计时。
+- Enlarged the yellow kerb at Veedol and added rubber, scuffs and fan paint. The HUD reuses its graphics. Fixed key rebinding, pause controls, standalone MSAA and windscreen effects, and the hidden fallback button after a renderer failure. Existing saves are retained. Lap times are separate for v0.56.
+
+## v0.53 – v0.55
+
+- 调整 GP 通往北环的连接段、入口 BMW 墙和路肩外侧的高度衔接。补回 Schumacher S 右侧路肩和绿带。更新奔驰和宝马声浪，调整驾驶舱与内场设施，增加观众、座舱和设施的独立画质选项。
+- Revised the GP link to the Nordschleife, the BMW wall and the height of surfaces beside kerbs. Restored the right kerb and green apron at Schumacher S. Updated the AMG and BMW engine audio, cockpit and infield. Added separate controls for spectators, cockpit and trackside detail.
+
 ## v0.52
 
 - 连通 Schumacher S 左侧路肩。调整 Hohenrain 制动区左侧护栏、通道和碰撞，恢复右侧红白路肩与网格铺装。

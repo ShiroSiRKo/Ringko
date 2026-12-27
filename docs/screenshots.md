@@ -1,40 +1,44 @@
-# Ringko · Green Hell　/　v0.52
+# Ringko · Green Hell　/　v0.56
 
 [返回首页 / Home](../README.md) · [English guide](../README.en.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest)
 
 点击图片放大查看。 · Select a screenshot to enlarge it.
 
-### Hohenrain · 右弯路肩 / Kerb and grid pavers
+### Schumacher S · 右弯 / Right kerb
 
-[![Hohenrain · 右弯路肩 / Kerb and grid pavers](screenshots/v052-grid.jpg)](screenshots/v052-grid.jpg)
+[![Schumacher S · 右弯 / Right kerb](screenshots/v056-s2.jpg)](screenshots/v056-s2.jpg)
 
-### Hohenrain · 制动区 / Service access
+### Veedol · 黄色防切弯路肩 / Raised kerb
 
-[![Hohenrain · 制动区 / Service access](screenshots/v052-opening.jpg)](screenshots/v052-opening.jpg)
-
-### Schumacher S · 左弯 / Inside kerb
-
-[![Schumacher S · 左弯 / Inside kerb](screenshots/v052-s-gap.jpg)](screenshots/v052-s-gap.jpg)
-
-### Wippermann · 马修与岗亭 / Marshal post
-
-[![Wippermann · 马修与岗亭 / Marshal post](screenshots/v052-post2.jpg)](screenshots/v052-post2.jpg)
+[![Veedol · 黄色防切弯路肩 / Raised kerb](screenshots/v056-yellow.jpg)](screenshots/v056-yellow.jpg)
 
 ### 驾驶舱 / Cockpit
 
-[![驾驶舱 / Cockpit](screenshots/v052-exitgrid.jpg)](screenshots/v052-exitgrid.jpg)
+[![驾驶舱 / Cockpit](screenshots/v056-s3.jpg)](screenshots/v056-s3.jpg)
+
+### 北环观众区 / Nordschleife spectators
+
+[![北环观众区 / Nordschleife spectators](screenshots/v056-party.jpg)](screenshots/v056-party.jpg)
+
+### 路面喷字 / Fan paint
+
+[![路面喷字 / Fan paint](screenshots/v056-wipper.jpg)](screenshots/v056-wipper.jpg)
+
+### Hohenrain · 网格铺装 / Grid pavers
+
+[![Hohenrain · 网格铺装 / Grid pavers](screenshots/v056-grid.jpg)](screenshots/v056-grid.jpg)
 
 ### 飞驰起步 / Flying start
 
-[![飞驰起步 / Flying start](screenshots/v052-flying.jpg)](screenshots/v052-flying.jpg)
+[![飞驰起步 / Flying start](screenshots/v056-flying.jpg)](screenshots/v056-flying.jpg)
 
 ### 维修区 / Pit lane
 
-[![维修区 / Pit lane](screenshots/v052-pit.jpg)](screenshots/v052-pit.jpg)
+[![维修区 / Pit lane](screenshots/v056-pit.jpg)](screenshots/v056-pit.jpg)
 
 ### 车库 / Garage
 
-[![车库 / Garage](screenshots/v052-garage.jpg)](screenshots/v052-garage.jpg)
+[![车库 / Garage](screenshots/v056-garage.jpg)](screenshots/v056-garage.jpg)
 
 ## v0.41 历史截图 / Archived screenshots
 

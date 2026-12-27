@@ -48,10 +48,45 @@ function fitCockpit(g,carIndex){
    if(roll)o.rotateZ(roll);
    o.renderOrder=3;g.add(o);return o;
  }
+ // The front face is flush with the original display, the outer lip is
+ // bevelled away from it. One small indexed part per primary instrument.
+ const surrounds=[];
+ function surround(layout){
+   const [w,h]=layout[2],positions=[],indices=[],colors=[];
+   const ring=(width,height,z,paint)=>{
+     const color=new T.Color(paint),r=Math.min(.0046,height*.102);
+     for(const [x,y] of [[1,1],[-1,1],[-1,-1],[1,-1]]){
+       const p=[x*(width*.5-r),y*height*.5,z],q=[x*width*.5,y*(height*.5-r),z];
+       positions.push(...(x*y===1?[...q,...p]:[...p,...q]));colors.push(...color.toArray(),...color.toArray());
+     }
+   };
+   ring(w*.981,h*.973,.002,0x111419);ring(w+.003,h+.003,.0041,0x454b4e);
+   ring(w+.009,h+.009,.0041,0x23272a);ring(w+.013,h+.013,-.002,0x121518);
+   for(let k=0;k<24;k++){
+     const j=(k>>3)*8+(k+1)%8;
+     indices.push(k,k+8,j+8,k,j+8,j);
+   }
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+   const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.39,roughness:.48,side:T.DoubleSide});
+   const trim=mount(layout,mat,1,0,0);trim.geometry.dispose();trim.geometry=geo;surrounds.push(trim);
+ }
+ surround(instruments);if(!porsche)surround(monitor);
  function lcd(layout,width){
    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=Math.round(width*layout[2][1]/layout[2][0]);
-   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
+   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
    const mat=new T.MeshBasicMaterial({map:tex,toneMapped:false,fog:false});
+   mat.onBeforeCompile=sh=>{
+     sh.uniforms.screenLevel=NaturalLight.cockpitDetail;
+     sh.fragmentShader='uniform float screenLevel;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+       if(screenLevel>.5){
+         vec2 face=vMapUv-.5;
+         float rim=smoothstep(.42,.50,max(abs(face.x),abs(face.y)));
+         float reflection=smoothstep(.03,.30,face.y-.22*face.x);
+         diffuseColor.rgb=diffuseColor.rgb*(1.-.31*rim)+vec3(.006,.011,.016)*(.4+reflection);
+       }`);
+   };
    mount(layout,mat);
    const ctx=canvas.getContext('2d'),w=width,h=canvas.height;
    const rect=(x,y,a,b,col)=>{ctx.fillStyle=col;ctx.fillRect(x*w,y*h,a*w,b*h)};
@@ -65,7 +100,7 @@ function fitCockpit(g,carIndex){
    return {rect,label,ctx,w,h,commit(){rect(0,0,1,1,glass);ctx.fillStyle='rgba(0,0,0,.045)';for(let y=0;y<h;y+=4)ctx.fillRect(0,y,w,1);frame();tex.needsUpdate=true}};
  }
  // 992 panels 117, 118 and 119. RaceLogic has a small clockwise roll.
- const main=lcd(instruments,porsche?768:512),nav=lcd(monitor,porsche?384:512);
+ const main=lcd(instruments,porsche?640:480),nav=lcd(monitor,porsche?320:448);
  const status=porsche?lcd([[-.52890,.74761,-.50253],[.25851,-.00007,.96601],[.047,.034]],192):null;
  // R4: small blue timer housing in Object_70, screen faces 3278 and 3279.
  const timer=vantage?lcd([[.0398,.8068,-.1857],[-.371,.1489,.9166],[.054,.037]],256):bmw?lcd([[-.501,.754,-.3953],[.0396,.1863,.9817],[.066,.023]],256):null;
@@ -110,12 +145,12 @@ function fitCockpit(g,carIndex){
  }
  let due=0;
  g.userData.releaseVideo=()=>target.dispose();
- g.userData.capture=()=>{
+ g.userData.capture=(hz=30)=>{
    if(!rearVideo)return;
    const now=performance.now(),pos=g.position;
    if(now<due&&last.distanceToSquared(pos)<36&&gain.value===(postFX?.enabled&&!postFX.failed?1:renderer.toneMappingExposure))return;
    const w=mirrorWidth();if(w!==target.width)target.setSize(w,w*27/64);
-   due=now+1000/(quality==='ultra'?40:gfxSettings.textureDetail==='high'?30:quality==='low'?15:24);last.copy(pos);
+   due=now+1000/hz;last.copy(pos);
    const rot=g.quaternion;
    lens.position.set(0,1.15,2.05).applyQuaternion(rot).add(pos);
    lens.up.set(0,1,0).applyQuaternion(rot);lens.lookAt(look.set(0,-.044,1).applyQuaternion(rot).add(lens.position));
@@ -145,7 +180,17 @@ function fitCockpit(g,carIndex){
    if(Number.isFinite(ref.time))return car.clock-(previousT+(ref.time-previousT)*clamp((distance-previousS)/Math.max(1,Course.L-previousS),0,1));
    return null;
  };
- const white='#e5ebee',black='#070b11',cyan='#74cfe9',green='#83ef9f',amber='#ffcd65';
+ const white='#f0f5f6',black='#04080c',cyan='#74cfe9',green='#83ef9f',amber='#ffcd65';
+ // Bake small lens sprites once. No per-LED blur or gradient work while driving.
+ const lamps=new Map();
+ function lamp(tint){
+   if(lamps.has(tint))return lamps.get(tint);
+   const tile=document.createElement('canvas');tile.width=tile.height=64;
+   const x=tile.getContext('2d'),r=x.createRadialGradient(32,32,0,32,32,32);
+   r.addColorStop(0,'#fffde2');r.addColorStop(.19,'#fffae0');r.addColorStop(.36,tint);
+   r.addColorStop(.5,tint+'c9');r.addColorStop(1,tint+'00');
+   x.fillStyle=r;x.fillRect(0,0,64,64);lamps.set(tint,tile);return tile;
+ }
  function dash(a,rpm,speed,gear){
    const {rect,label,ctx,w,h}=main;
    const rev=a.rpm/c.red,hot=rev>.965,edge=vantage?'#efc77e':porsche?'#7eafd3':'#a1a9ac';
@@ -155,16 +200,20 @@ function fitCockpit(g,carIndex){
      const on=rev>.64+.022*i,col=hot?'#76caff':i<7?'#4ef28f':i<11?'#ffcb48':'#ff4436';
      const x=(.054+i*.0637)*w,y=.078*h,r=w*.0205;
      ctx.beginPath();ctx.arc(x,y,r*1.16,0,2*Math.PI);ctx.fillStyle='#0c1118';ctx.fill();
-     ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
-     ctx.shadowBlur=on?r*1.55:0;ctx.shadowColor=col;ctx.fillStyle=on?col:'#1d2630';ctx.fill();ctx.shadowBlur=0;
-     if(on){ctx.fillStyle='#ffffe6';ctx.beginPath();ctx.arc(x,y,r*.42,0,2*Math.PI);ctx.fill();}
+     if(on)ctx.drawImage(lamp(col),x-2*r,y-2*r,r*4,r*4);
+     else{ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle='#202a32';ctx.fill();}
+   }
+   for(let j=0;j<25;j++){
+     const high=j>19,col=high?'#e5503a':j>15?'#e6ad40':'#687d8c';
+     rect(.025+j*.0393,j%4===0?.117:.128,.004,j%4===0?.026:.015,col);
    }
    rect(.025,.146,.95,.030,'#1e2933');rect(.025,.146,.95*clamp(rev,0,1),.030,hot?'#ff4937':bmw?'#a8d0ee':cyan);
    // Thin throttle (green) and brake (red) telemetry strips under the rev bar.
    rect(.025,.184,.46,.014,'#141c24');rect(.025,.184,.46*clamp(a.gas||0,0,1),.014,'#4fe688');
    rect(.515,.184,.46,.014,'#141c24');rect(.975-.46*clamp(a.brake||0,0,1),.184,.46*clamp(a.brake||0,0,1),.014,'#ef4538');
    function cell(x,y,b,d,title,value,color=white,rule=edge){
-     rect(x,y,b,d,rule);rect(x+.006,y+.009,b-.012,d-.018,black);
+     rect(x,y,b,d,'#536471');rect(x+.004,y+.007,b-.008,d-.014,'#0a1117');
+     if(!porsche)rect(x+.004,y+.007,b-.008,d*.318,bmw?'#163550':vantage?'#403422':'#24313c');
      if(porsche)rect(x,y,b,d*.34,rule);
      label(title,x+b/2,y+d*.195,Math.min(.13,d*.32),b*.81,porsche?black:rule);
      label(value,x+b/2,y+d*.652,Math.min(d*(title==='RPM'?.448:.552),b*w/h*(String(value).length>3?.53:.91)),b*.885,color);
@@ -228,12 +277,13 @@ function fitCockpit(g,carIndex){
  return (a,visible)=>{
    if(!visible){due=nextTick=0;return}
    const speed=Math.round(Math.hypot(a.u,a.v)*3.6),rpm=Math.round(a.rpm/10)*10,gear=a.gear<0?'R':a.gear||'N';
-   const k=[gear,a.lap,a.inPit,a.tcCut>.07,Math.max(a.absF,a.absR)>.08,assist.tc,assist.abs,assist.bias,a.rpm>c.red*.965].join();
+   for(const trim of surrounds)trim.visible=gfxSettings.cabinDetail>0;
+   const k=[gfxSettings.cabinDetail,gear,a.lap,a.inPit,a.tcCut>.07,Math.max(a.absF,a.absR)>.08,assist.tc,assist.abs,assist.bias,a.rpm>c.red*.965].join();
    const now=performance.now(),ref=comparisonLap();
    const nk=[rearVideo,a.lap,a.inPit,a.inPit&&Course.pitLimited(a.s),a.armed,a.invalid,a.rewound,ref?.time,compareLapId].join();
    if(k===mainKey&&nk===navKey&&now<nextTick&&Math.abs(a.clock-lastClock)<.075)return;
-   nextTick=now+25;
-   if(k!==mainKey||rpm!==lastRPM||speed!==lastSpeed){dash(a,rpm,speed,gear);lastSpeed=speed;lastRPM=rpm;mainKey=k}
+   nextTick=now+[66,42,28][gfxSettings.cabinDetail];
+   if(k!==mainKey||rpm!==lastRPM||speed!==lastSpeed||Math.abs((a.gas||0)-(main.lastGas||0))>.04||Math.abs((a.brake||0)-(main.lastBrake||0))>.04){main.lastGas=a.gas;main.lastBrake=a.brake;dash(a,rpm,speed,gear);lastSpeed=speed;lastRPM=rpm;mainKey=k}
    if(nk!==navKey||a.clock!==lastClock){
      if(nk!==navKey){for(const o of video)o.visible=rearVideo;due=0}
      auxiliary(a,liveDelta(a),ref);navKey=nk;lastClock=a.clock;

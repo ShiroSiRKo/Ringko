@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),fmt=t=>{if(!t||!Number.isFinite(t))return '—';const ms=Math.round(t*1000);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
 const signed=d=>(d<0?'−':'+')+Math.abs(d).toFixed(3);
-const PREF='ringko.',VERSION='0.52',RULE='p52';
+const PREF='ringko.',VERSION='0.56',RULE='p56';
 // Settings keep their old storage prefix as a fallback, so nothing is lost by the rename.
 function getPref(k,def){try{const v=localStorage.getItem(PREF+k);if(v!==null)return JSON.parse(v)??def}catch{}try{const v=localStorage.getItem('eifel24.2.'+k);return v===null?def:(JSON.parse(v)??def)}catch{return def}}
 function save(k,v){try{localStorage.setItem(PREF+k,JSON.stringify(v))}catch{}}
@@ -61,14 +61,19 @@ function dialSVG(p,trace){
 const camNames=[['追尾','Chase'],['驾驶舱','Cockpit'],['引擎盖','Hood'],['前保险杠','Bumper']];
 const SURF={'沥青':['沥青','TARMAC'],'路肩':['路肩','KERB'],'草地':['草地','GRASS'],'砂石':['砂石','GRAVEL'],'缓冲铺装':['缓冲铺装','RUN-OFF'],'维修区':['维修区','PIT']};
 const GFX_PRESETS={
- low:{renderScale:80,fxaa:40,bloom:0,ssao:0,shadowResolution:512,vegetationDistance:75,textureDetail:'medium'},
- medium:{renderScale:100,fxaa:60,bloom:10,ssao:25,shadowResolution:1024,vegetationDistance:100,textureDetail:'medium'},
- high:{renderScale:115,fxaa:75,bloom:14,ssao:45,shadowResolution:1536,vegetationDistance:120,textureDetail:'high'},
- ultra:{renderScale:135,fxaa:80,bloom:18,ssao:65,shadowResolution:2048,vegetationDistance:145,textureDetail:'high'}
+ low:{crowdDetail:0,venueDetail:0,cabinDetail:0,renderScale:80,fpsCap:0,msaa:0,frameGuard:60,mirrorHz:15,reflectionHz:15,farShadowHz:15,scenery:70,fxaa:40,bloom:0,ssao:0,shadowResolution:512,vegetationDistance:75,textureDetail:'medium'},
+ medium:{crowdDetail:1,venueDetail:1,cabinDetail:1,renderScale:100,fpsCap:0,msaa:0,frameGuard:60,mirrorHz:24,reflectionHz:15,farShadowHz:30,scenery:85,fxaa:60,bloom:10,ssao:25,shadowResolution:1024,vegetationDistance:100,textureDetail:'medium'},
+ high:{crowdDetail:2,venueDetail:1,cabinDetail:2,renderScale:115,fpsCap:0,msaa:0,frameGuard:90,mirrorHz:30,reflectionHz:30,farShadowHz:30,scenery:100,fxaa:75,bloom:14,ssao:45,shadowResolution:1536,vegetationDistance:120,textureDetail:'high'},
+ ultra:{crowdDetail:2,venueDetail:2,cabinDetail:2,renderScale:135,fpsCap:0,msaa:4,frameGuard:90,mirrorHz:60,reflectionHz:60,farShadowHz:60,scenery:135,fxaa:80,bloom:18,ssao:65,shadowResolution:2048,vegetationDistance:145,textureDetail:'high'}
 };
 function cleanGfxSettings(value){
  const v=value&&typeof value==='object'?value:GFX_PRESETS.high;
- return {renderScale:clamp(Math.round(Number(v.renderScale)||100),75,150),fxaa:clamp(Math.round(Number(v.fxaa)||0),0,100),
+ const defaults=Object.values(GFX_PRESETS).find(p=>p.renderScale===v.renderScale)||GFX_PRESETS.high;
+  const option=(k,list)=>list.includes(v[k])?v[k]:defaults[k];
+  return {crowdDetail:option('crowdDetail',[0,1,2]),venueDetail:option('venueDetail',[0,1,2]),cabinDetail:option('cabinDetail',[0,1,2]),fpsCap:option('fpsCap',[0,60,90,120,165]),msaa:option('msaa',[0,2,4]),
+  frameGuard:option('frameGuard',[0,60,90,120,165]),mirrorHz:option('mirrorHz',[15,24,30,60]),
+  reflectionHz:option('reflectionHz',[15,30,60,120]),farShadowHz:option('farShadowHz',[15,30,60,120]),
+  scenery:clamp(Math.round(Number(v.scenery)||defaults.scenery),60,145),renderScale:clamp(Math.round(Number(v.renderScale)||100),75,150),fxaa:clamp(Math.round(Number(v.fxaa)||0),0,100),
   bloom:clamp(Math.round(Number(v.bloom)||0),0,100),ssao:clamp(Math.round(Number(v.ssao)||0),0,100),
   shadowResolution:[0,512,768,1024,1280,1536,1792,2048].includes(Number(v.shadowResolution))?Number(v.shadowResolution):1024,
   vegetationDistance:clamp(Math.round(Number(v.vegetationDistance)||100),50,150),textureDetail:v.textureDetail==='high'?'high':'medium'};
@@ -85,7 +90,7 @@ let gw88Unlock=getPref(GW88_UNLOCK,'locked');
 const carVisible=no=>no!==GW88||gw88Unlock==='unlocked';
 const visibleLaps=()=>laps.concat(importedLaps).filter(l=>carVisible(l.car));
 const savedCar=clamp(Math.trunc(Number(getPref('car',0))||0),0,CARS.length-1);
-let selected=savedCar===gw88Index&&!carVisible(GW88)?0:savedCar,phase='boot',a,world,renderer,postFX,visualFX,showroom,camera,showCar,raceCar,inside,wheel,camMode=clamp(getPref('camera',0),0,3);
+let selected=savedCar===gw88Index&&!carVisible(GW88)?0:savedCar,phase='boot',a,world,renderer,postFX,visualFX,showroom,camera,showCar,raceCar,inside,wheel,camMode=clamp(Math.trunc(Number(getPref('camera',0))||0),0,3);
 let auto=getPref('auto',true),startMode=getPref('start-mode','flying')==='pit'?'pit':'flying',clockPrev=0,acc=0,history=[],histFrames=0,rewinding=false,toast='',toastEnd=0,lastHud=0,lastPad=[],focusedCamera=false,garageTime=0,aheadShift=0;
 let orbitYaw=0.5,orbitPitch=0,orbitZoom=1.125,orbitDrag=null,orbitIdle=99,listening=null;
 let perfVisible=false,perfLastUpdate=0,perfMemoryUpdate=0,perfLastFrame=0,perfFrameIndex=0,perfFrameCount=0,perfFrames=new Float32Array(360),perfMemoryBytes=0;
@@ -125,7 +130,7 @@ function updatePerformance(now,force=false){
  const recent=times.length===360?times.slice(perfFrameIndex).concat(times.slice(0,perfFrameIndex)).slice(-30):times.slice(-30);
  const avg=recent.length?recent.reduce((s,v)=>s+v,0)/recent.length:0,slow=times.slice().sort((x,y)=>y-x),count=Math.max(1,Math.ceil(slow.length*.01));
  const low=slow.length?1000/(slow.slice(0,count).reduce((s,v)=>s+v,0)/count):0;
- if(now-perfMemoryUpdate>1800||!perfMemoryBytes){perfMemoryBytes=estimateSceneMemory();perfMemoryUpdate=now;}
+ if(!perfMemoryBytes||phase==='garage'&&now-perfMemoryUpdate>2500){perfMemoryBytes=estimateSceneMemory();perfMemoryUpdate=now;}
  const r=renderer?.info?.render||{};$('perfFps').textContent=avg?(1000/avg).toFixed(0):'—';$('perfLow').textContent=low?low.toFixed(0):'—';
  $('perfCalls').textContent=String(r.calls||0);$('perfTriangles').textContent=(r.triangles||0).toLocaleString();
  const tyres=a?.patchAngles;
@@ -133,6 +138,7 @@ function updatePerformance(now,force=false){
     [0,1].map(i=>(Math.abs(tyres[i]+tyres[i+2])*90/Math.PI).toFixed(1)+'°').join(' / ')+
     ' · TC '+Math.round(100*a.tcCut)+'%':'');
  $('perfMemory').textContent=(perfMemoryBytes/1048576).toFixed(0)+' MiB';
+ if(phase==='run')$('perfDrive').textContent+=' · '+L('峰值 ','Peak ')+pacing.visiblePeak.toFixed(1)+' ms · '+L('稳帧 ','Guard ')+pacing.level;
 }
 
 /* ---------- lap history, personal best, session best ---------- */
@@ -346,7 +352,7 @@ function saveGfxSettings(){
  document.querySelectorAll('[data-gfx-preset]').forEach(b=>{const active=b.dataset.gfxPreset===quality;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))});
  renderOpts();size();
 }
-function setGfxPreset(name){if(!GFX_PRESETS[name])return;gfxSettings={...GFX_PRESETS[name]};saveGfxSettings();renderPane()}
+function setGfxPreset(name){if(!GFX_PRESETS[name])return;resetPacing();gfxSettings={...GFX_PRESETS[name]};saveGfxSettings();renderPane()}
 const optText=()=>({trans:auto?L('自动换挡','Automatic'):L('手动换挡','Manual'),start:startMode==='flying'?L('飞驰起步','Flying start'):L('维修区出站','Pit lane'),gfx:gfxLabel(quality)});
 function renderOpts(){const o=optText();$('optTrans').lastChild.textContent=o.trans;$('optStart').lastChild.textContent=o.start;$('optGfx').lastChild.textContent=o.gfx;$('ver').textContent='v'+VERSION+' · OFFLINE'}
 function hydrateChoice(){
@@ -372,15 +378,23 @@ let exposureStep=clamp(Math.round(Number(getPref('track-EV',0))||0),-6,6);
 let rearVideo=getPref('rear-video',true),glassEnabled=getPref('cabin-film',true)!==false;
 let localReflections=getPref('local-reflection',true)!==false;
 function size(){
-  if(!renderer)return;const rect=$('stage').getBoundingClientRect();
+  if(!renderer)return;perfMemoryBytes=0;const rect=$('stage').getBoundingClientRect();
   SurfaceFilms.quality(gfxSettings.textureDetail);
   if(world){world.setShadowQuality?.(gfxSettings.shadowResolution);world.vegetation.setDistanceScale?.(gfxSettings.vegetationDistance/100);world.farForest.forEach(m=>m.visible=gfxSettings.vegetationDistance>=90)}
   renderer.shadowMap.enabled=gfxSettings.shadowResolution>0;const driving=phase==='run'||phase==='pause'||phase==='loading';
   renderer.toneMapping=driving?THREE.CustomToneMapping:THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=driving?.884*Math.pow(2,exposureStep/10):.94;renderer.setPixelRatio(Math.min(2,(window.devicePixelRatio||1)*gfxSettings.renderScale/100));renderer.setSize(Math.max(1,rect.width),Math.max(1,rect.height),false);postFX?.setSize(driving?gfxSettings:null);camera.aspect=rect.width/Math.max(1,rect.height);
+  renderer.toneMappingExposure=driving?.884*Math.pow(2,exposureStep/10):.94;
+  // setPixelRatio also resizes the drawing buffer. A no-op resize after
+  // warm-up discards the just-rendered frame on Chromium.
+  const ratio=Math.min(2,(window.devicePixelRatio||1)*gfxSettings.renderScale/100);
+  const screenW=Math.max(1,rect.width),screenH=Math.max(1,rect.height);
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+  const previous=renderer.getSize(new THREE.Vector2());
+  if(previous.x!==screenW||previous.y!==screenH)renderer.setSize(screenW,screenH,false);
+  postFX?.setSize(driving?gfxSettings:null);camera.aspect=rect.width/Math.max(1,rect.height);
   const ui=clamp(Math.min(innerWidth/1600,innerHeight/900),.5,1.35)*(clamp(Number(getPref('ui-scale',100))||100,80,120)/100);document.documentElement.style.setProperty('--ui',ui.toFixed(3));
   if(world&&driving){
-    const gain=postFX?.enabled&&!postFX.failed&&(gfxSettings.fxaa||gfxSettings.bloom||gfxSettings.ssao||glassEnabled&&camMode===1)?1:Math.pow(2,exposureStep/10);
+    const gain=postFX?.enabled&&!postFX.failed&&(gfxSettings.fxaa||gfxSettings.bloom||gfxSettings.ssao||gfxSettings.msaa||glassEnabled&&camMode===1)?1:Math.pow(2,exposureStep/10);
     world.sky.material.uniforms.skyGain.value=gain;
     world.scene.fog.color.set(0xafc2d4).multiplyScalar(Math.sqrt(gain));
   }
@@ -406,10 +420,40 @@ async function start(){
    resetState(startMode);
    setLoad(.97,.97,6,'driveDial','driveCap','driveStages');await paint();
    audioFX.start(CARS[selected]);
+   // Upload the visible meshes and initialise shadow, reflection and post-FX
+   // targets behind the loading screen. No driver input or timer advances here.
+   size();resetPacing();
+   const waitUntil=performance.now()+3500;
+   while(!SurfaceFilms.ready()&&performance.now()<waitUntil)await paint();
+   // Warm the alternate driver's view, its LCD materials and rear feed
+   // behind the opaque loader. Keep the selected view and clock untouched.
+   // Skip when the other view would require a new depth target.
+   if(gfxSettings.ssao&&gfxSettings.cabinDetail){
+     const chosen=camMode;
+     try{
+       camMode=chosen===1?0:1;focusedCamera=false;
+       renderDrive(.001);
+     }finally{camMode=chosen;focusedCamera=false}
+     await paint();
+   }
+   for(let pass=0;pass<3;pass++){renderDrive(.001);await paint()}
+   // Poll asynchronously while the loading overlay is still up. A single
+   // fence here avoids a driver stall in the first timed frame.
+   const gl=renderer.getContext();
+   if(gl.fenceSync){
+     const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+     if(fence){
+       const stop=performance.now()+1400;gl.flush();
+       try{while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED&&performance.now()<stop)await paint()}
+       finally{gl.deleteSync(fence)}
+     }
+   }
    setLoad(1,1,7,'driveDial','driveCap','driveStages');await paint();
+   clockPrev=performance.now();
    phase='run';lobbyMusic.fadeOut();document.body.classList.add('racing');$('garage').hidden=true;$('hud').hidden=false;size();applyLook();
    $('loading').classList.add('fade');setTimeout(()=>{$('loading').hidden=true},650);
-   notify(a.armed?L('飞驰起步 · 正向过线即开始计时','Flying start · the clock starts when you cross the line'):L('维修区限速 60 km/h · 完成出站圈后开始计时','Pit lane 60 km/h · finish the out lap to start timing'),5);renderDrive(.016);updateHud();
+   notify(a.armed?L('飞驰起步 · 正向过线即开始计时','Flying start · the clock starts when you cross the line'):L('维修区限速 60 km/h · 完成出站圈后开始计时','Pit lane 60 km/h · finish the out lap to start timing'),5);renderDrive(.016);renderCluster();updateHud();
+   if(document.hidden)pauseGame();
   }catch(e){failure(e)}
 }
 function fillPause(){
@@ -444,8 +488,8 @@ $('gw88Confirm').onclick=()=>{
 
 /* ---------- overlays ---------- */
 const OVERLAYS=['settings','pause','help','credits'];
-function openOverlay(id){for(const o of OVERLAYS)$(o).hidden=o!==id;if(id==='settings'){renderTabs();renderPane()}}
-function closeOverlay(id){$(id).hidden=true;if(phase==='pause'&&id!=='pause')openOverlay('pause')}
+function openOverlay(id){listening=null;for(const o of OVERLAYS)$(o).hidden=o!==id;if(id==='settings'){renderTabs();renderPane()}}
+function closeOverlay(id){if(id==='settings')listening=null;$(id).hidden=true;if(phase==='pause'&&id!=='pause')openOverlay('pause')}
 function anyOverlay(){return OVERLAYS.some(o=>!$(o).hidden)}
 function openHelp(){if(phase==='run')pauseGame();openOverlay('help')}
 document.querySelectorAll('[data-open]').forEach(e=>e.addEventListener('click',()=>{const id=e.dataset.open;if(id==='help')openHelp();else if(id==='credits')openOverlay('credits');else if(phase==='run'){pauseGame();openOverlay('settings')}else{ui.tab=id;openOverlay('settings')}}));
@@ -461,7 +505,7 @@ const bindSlots=id=>id==='steer'?[['left',0],['right',0],['left',1],['right',1]]
 function setBind(id,slot,code){
   if(code){for(const k in binds)binds[k]=binds[k].map(c=>c===code?'':c)}binds[id][slot]=code;save('binds',binds);listening=null;renderPane();
 }
-function finishListen(code){if(!listening)return;if(code==='Escape'){listening=null;renderPane();return}setBind(listening[0],listening[1],code)}
+function finishListen(code){if(!listening)return;if(['Escape','F1','F3','F11'].includes(code)){listening=null;renderPane();return}setBind(listening[0],listening[1],code)}
 
 /* ---------- settings ---------- */
 const TABS=[['controls',['控制','Controls']],['assists',['驾驶辅助','Assists']],['view',['视角','View']],['hud',['界面','Interface']],['laps',['圈速','Laps']],['gfx',['画面','Graphics']],['audio',['声音','Audio']]];
@@ -477,6 +521,7 @@ const seg=(items,current,onPick)=>el('span',{class:'seg'},items.map(([v,label])=
 const slider=(min,max,value,onInput,step=1)=>{const s=el('input',{type:'range',min,max,step,value});const paintv=()=>s.style.setProperty('--p',((s.value-min)/(max-min)*100).toFixed(1)+'%');s.addEventListener('input',()=>{paintv();onInput(Number(s.value))});paintv();return s};
 const setrow=(label,...ctl)=>el('div',{class:'setrow'},el('span',{text:label}),...ctl);
 function renderPane(){
+  if(ui.tab!=='controls')listening=null;
   const pane=$('pane');pane.textContent='';pane.classList.toggle('gfx-pane',ui.tab==='gfx');const tab=TABS.find(x=>x[0]===ui.tab);
   pane.append(el('div',{class:'bignum',text:'0'+(TABS.indexOf(tab)+1)}),el('h2',{text:L(tab[1][0],tab[1][1])}));
   ({controls:paneControls,assists:paneAssists,view:paneView,hud:paneHud,laps:paneLaps,gfx:paneGfx,audio:paneAudio})[ui.tab](pane);
@@ -484,7 +529,7 @@ function renderPane(){
 }
 function paneControls(p){
   Driver.options(p,false);
-  p.append(el('p',{class:'desc',text:L('点击键位后按下新键，Esc 取消；右键清空该键位。','Click a key, then press the new key. Esc cancels; right-click clears the slot.')}));
+  p.append(el('p',{class:'desc',text:L('点击键位后按下新键，右键清空。Esc 取消改键。F1、F3、F11 为保留键。','Click a key, then press a new key. Right-click to clear. Esc cancels. F1, F3 and F11 are reserved.')}));
   const tb=el('table',{class:'bind'},el('tr',null,el('th',{text:L('操作','Action')}),el('th',{text:L('键盘','Keyboard')}),el('th',{text:L('手柄','Gamepad')})));
   for(const [id,names,pad] of ACTIONS){
     const cell=el('td',{class:'k'});
@@ -521,7 +566,7 @@ function paneHud(p){
   p.append(setrow(L('语言','Language'),seg([['zh','中文'],['en','English']],lang,setLang)));
   p.append(setrow(L('计时段颜色','Sector colours'),el('span',{class:'pill',style:'border-color:var(--purple);color:var(--purple)'},el('span',{text:L('紫 · 刷新比较范围的最快分段','Purple · fastest of the comparison range')})),el('span',{class:'pill',style:'border-color:var(--green);color:var(--green)'},el('span',{text:L('绿 · 快于或持平于比较圈','Green · faster than or level with the reference lap')})),el('span',{class:'pill',style:'border-color:var(--yellow);color:var(--yellow)'},el('span',{text:L('黄 · 慢于比较圈','Yellow · slower than reference')}))));
 }
-function applyHudPrefs(){$('mapFullBox').hidden=getPref('map-full',true)===false;$('mapAheadBox').hidden=getPref('map-ahead',true)===false}
+function applyHudPrefs(){shiftLights=getPref('shift-lights',true)!==false;$('mapFullBox').hidden=getPref('map-full',true)===false;$('mapAheadBox').hidden=getPref('map-ahead',true)===false}
 const stamp=ms=>{const d=new Date(ms);return String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 function lapCodePanel(availableLaps,pending){
   const card=el('section',{class:'lap-code-card','aria-labelledby':'lap-code-heading'});
@@ -675,6 +720,33 @@ function paneGfx(p){
  p.append(withHint(setrow(L('材质贴图细节','Texture detail'),seg([['medium',L('标准','Standard')],['high',L('高','High')]],gfxSettings.textureDetail,v=>{gfxSettings.textureDetail=v;saveGfxSettings();renderPane()})),
   '切换路面沥青、路肩与草地砂石的贴图解析度与各向异性过滤清晰度。“高”可让远方路面纹理更锐利，显存占用略增。',
   'Switches asphalt, kerb and verge texture resolution and filtering crispness. High keeps distant road surface detail sharper with slightly more VRAM.'));
+ const detail=(key,title,mid,max,zh,en)=>withHint(setrow(title,seg([[0,L('关','Off')],[1,mid],[2,max]],gfxSettings[key],v=>{
+   gfxSettings[key]=v;saveGfxSettings();if(phase==='pause')renderDrive(0);renderPane();
+ })),zh,en);
+ const choice=(key,title,values,zh,en)=>withHint(setrow(title,seg(values.map(v=>[v,v?String(v):L('关','Off')]),gfxSettings[key],v=>{
+   gfxSettings[key]=v;resetPacing();saveGfxSettings();if(phase==='pause')renderDrive(0);renderPane();
+ })),zh,en);
+ p.append(
+   detail('crowdDetail',L('观众与动作','Spectators'),L('静态','Static'),L('动态','Animated'),
+     '控制观众、应援旗与近处人物动作。关闭后保留马修。','Controls spectators, supporter flags and gestures. Marshals stay visible.'),
+   detail('venueDetail',L('场边设施','Trackside props'),L('标准','Normal'),L('丰富','Full'),
+     '调整营地用品和 GP 场内附属设施的显示距离，不影响赛道边界。','Changes campsite and infield detail range. Track limits stay unchanged.'),
+   detail('cabinDetail',L('座舱细节','Cabin detail'),L('标准','Normal'),L('高','High'),
+     '调节仪表外框、座舱补光、表面质感和显示刷新。基础读数始终保留。','Controls bezel geometry, fill light, surface finish and update rate. Instruments always work.'),
+   choice('frameGuard',L('稳帧目标','Frame target'),[0,60,90,120,165],
+    '持续低于目标时逐步降低远景细节、反射和远处阴影刷新频率。恢复后逐步还原。','Reduces distant detail and capture rates under load, then restores them.'),
+   choice('fpsCap',L('帧率上限','Frame limit'),[0,60,90,120,165],
+    '上限受显示器和系统刷新率约束。关闭可跟随系统刷新。','Limits rendered frames within the display refresh rate. Off follows the host.'),
+   choice('msaa',L('多重采样 MSAA','MSAA samples'),[0,2,4],
+    '与 FXAA 独立。显存带宽吃紧时优先关闭多重采样。','Independent of FXAA. Lower this first when GPU bandwidth is limited.'),
+   choice('farShadowHz',L('远处阴影刷新率','Far shadows / Hz'),[15,30,60,120],
+    '只影响远处阴影，近处阴影优先更新。','Refresh distant shadows less often than nearby shadows.'),
+   choice('mirrorHz',L('座舱后视刷新率','Rear camera / Hz'),[15,24,30,60],
+    '仅在座舱开启后视影像时生效。','Applies to the cockpit rear camera feed.'),
+   choice('reflectionHz',L('车漆反射更新率','Paint capture / Hz'),[15,30,60,120],
+    '高材质追尾视角下每秒采集的环境面数。六个面形成一次完整反射。','Cube faces per second in chase view. Six faces complete one reflection.'),
+   rangeRow(L('沿线细节距离','Trackside detail distance'),'scenery',60,145,5,v=>v+'%',
+    '控制沿线建筑、护栏、看台和观众的显示范围，不改变碰撞。','Adjusts visible detail distance for buildings, rails, stands and spectators.'));
  const sw=(title,value,handler)=>setrow(title,seg([[false,L('关','Off')],[true,L('开','On')]],value,v=>{handler(v);size();if(phase==='pause')renderDrive(0);renderPane()}));
  p.append(withHint(sw(L('挡风玻璃反光','Windscreen reflections'),glassEnabled,v=>{glassEnabled=v;save('cabin-film',v)}),
    '在座舱视角模拟薄玻璃、仪表台倒影与向阳散射。','Subtle dashboard reflection and sunlight scatter in cockpit view.'),
@@ -734,11 +806,12 @@ function paddle(dir){
 }
 function padAction(n){if(n===9){if(phase==='pause'){if(!$('pause').hidden)resume()}else pauseGame()}else if(phase!=='run'||anyOverlay())return;else if(n===3)cycleCamera();else if(n===12)changeMode();else if(n===5)paddle(1);else if(n===4)paddle(-1)}
 function action(code){
+  if(phase==='loading'||phase==='boot')return;
   if(code==='F11'&&window.chrome?.webview){window.chrome.webview.postMessage('fullscreen');return}
   if(code==='F1'){openHelp();return}
-  if(anyOverlay()){if(code==='Escape'||code==='KeyP'&&phase==='pause'){const open=OVERLAYS.find(o=>!$(o).hidden);if(open==='pause')resume();else closeOverlay(open)}return}
+  if(anyOverlay()){if(code==='Escape'||phase==='pause'&&binds.pause.includes(code)){const open=OVERLAYS.find(o=>!$(o).hidden);if(open==='pause')resume();else closeOverlay(open)}return}
   if(phase!=='run')return;
-  if(binds.pause.includes(code)){pauseGame();return}
+  if(code==='Escape'||binds.pause.includes(code)){pauseGame();return}
   if(binds.camera.includes(code))cycleCamera();
   if(binds.mode.includes(code))changeMode();
   if(binds.up.includes(code))paddle(1);
@@ -751,7 +824,7 @@ addEventListener('keydown',e=>{
   if(e.code==='F3'){e.preventDefault();if(!e.repeat)togglePerformance();return}
   if(e.code==='F11'&&window.chrome?.webview)e.preventDefault();
   if(e.code==='F1'||phase==='run'&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Escape'].includes(e.code))e.preventDefault();
-  if(!e.repeat)action(e.code);keys.add(e.code);
+  if(!e.repeat)action(e.code);if(phase==='run')keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>{keys.clear();if(phase==='run')pauseGame()});
@@ -836,6 +909,7 @@ function renderDrive(dt){
  }
  raceCar.userData.brakeLight.value=(car.brake>.08||car.inPit&&Course.pitLimited(car.s)&&car.u>17.12)?1:0;
  inside.position.copy(pos);inside.rotation.copy(raceCar.rotation);inside.visible=camMode===1;raceCar.visible=camMode!==3;
+ NaturalLight.cockpitDetail.value=camMode===1?gfxSettings.cabinDetail:0;
  inside.userData.paint(car,camMode===1);
  if(raceCar.userData.steering)raceCar.userData.steering.quaternion.setFromAxisAngle(steeringAxes[selected],-car.steer*9);
  for(const panel of raceCar.userData.windowParts)panel.visible=camMode!==1;
@@ -873,9 +947,11 @@ function renderDrive(dt){
  camera.up.set(0,1,0);if(camMode!==0)camera.up.applyQuaternion(rot);if(camMode===1)camera.up.lerp(v(0,1,0),Driver.prefs.level/100).normalize();camera.lookAt(look);camera.fov=fov;camera.updateProjectionMatrix();focusedCamera=true;
 
 
- world.venue.update(car);world.sky.position.copy(camera.position);followSun(world,pos);world.vegetation.cull(camera);world.vegetation.update?.(performance.now()/1000);world.details(camera.position);
- NaturalLight.capture(renderer,world,raceCar,inside,camera,localReflections&&gfxSettings.textureDetail==='high'&&camMode===0);
- if(inside.visible)inside.userData.capture();raceCar.updateMatrixWorld(true);visualFX?.update(car,raceCar,dt,audioFX,camera,rewinding);postFX?postFX.render(world.scene,camera,gfxSettings):renderer.render(world.scene,camera);
+ world.fanTarget.value.set(pos.x,pos.z);
+ world.fanTime.value=gfxSettings.crowdDetail===2&&pacing.level!==2?performance.now()*.001:0;
+ world.venue.update(car);world.sky.position.copy(camera.position);followSun(world,pos);updateRaceShadows(world,pos,performance.now(),pacing.level);world.vegetation.cull(camera);world.vegetation.update?.(performance.now()/1000);world.details(camera.position,gfxSettings.scenery*.01*(1-.13*pacing.level));
+ NaturalLight.capture(renderer,world,raceCar,inside,camera,localReflections&&gfxSettings.textureDetail==='high'&&camMode===0,gfxSettings.reflectionHz/(1+pacing.level));
+ if(inside.visible)inside.userData.capture(Math.max(12,gfxSettings.mirrorHz/(1+pacing.level)));raceCar.updateMatrixWorld(true);visualFX?.update(car,raceCar,dt,audioFX,camera,rewinding);postFX?postFX.render(world.scene,camera,gfxSettings):renderer.render(world.scene,camera);
 }
 
 /* ---------- driving HUD ---------- */
@@ -893,33 +969,82 @@ function smoothHudRpm(target,now=performance.now()){
 }
 // Rev ring: one strip per 1000 rpm, cut by hairlines; green through yellow and orange to red at the limit.
 function clusterSVG(o){
-  const cx=150,cy=158,A0=135,SW=270,max=o.max,red=o.red,frac=clamp(o.rpm/max,0,1),ratio=o.rpm/red,ang=t=>A0+SW*clamp(t,0,1),zr=red/max;
+  const cx=150,cy=158,A0=135,SW=270,max=o.max,red=o.red,ang=t=>A0+SW*clamp(t,0,1),zr=red/max;
   let s=`<circle cx="${cx}" cy="${cy}" r="147" fill="rgba(9,12,10,.3)"/><circle cx="${cx}" cy="${cy}" r="141" fill="rgba(11,14,12,.92)" stroke="rgba(236,230,218,.12)"/>`;
   const SEG=Math.max(1,Math.round(max/1000)),GAP=.9;
-  for(let i=0;i<SEG;i++){const t0=i/SEG,t1=(i+1)/SEG,a0=ang(t0)+GAP/2,a1=ang(t1)-GAP/2,dim=t1>zr?'#C2553F':'#ECE6DA',dimOp=t1>zr?'.5':'.1';
-    if(t0>=frac)s+=`<path d="${arcPath(cx,cy,118,a0,a1)}" fill="none" stroke="${dim}" stroke-opacity="${dimOp}" stroke-width="18"/>`;
-    else{const b=Math.min(a1,ang(frac)+GAP/2);s+=`<path d="${arcPath(cx,cy,118,a0,b)}" fill="none" stroke="${rgb(revColor((t0+t1)/2))}" stroke-width="18"/>`;if(b<a1)s+=`<path d="${arcPath(cx,cy,118,b,a1)}" fill="none" stroke="${dim}" stroke-opacity="${dimOp}" stroke-width="18"/>`}}
-  const [mx,my]=polar(cx,cy,139,ang(frac)),[b1x,b1y]=polar(cx,cy,131,ang(frac)-2.2),[b2x,b2y]=polar(cx,cy,131,ang(frac)+2.2);
-  s+=`<polygon points="${mx.toFixed(1)},${my.toFixed(1)} ${b1x.toFixed(1)},${b1y.toFixed(1)} ${b2x.toFixed(1)},${b2y.toFixed(1)}" fill="#ECE6DA"/>`;
-  if(o.lights)for(let i=0;i<9;i++){const on=ratio>=.74+i*.03,col=i<4?rgb(revColor(.3)):i<7?rgb(revColor(.68)):rgb(revColor(.92));s+=`<circle cx="${cx-44+i*11}" cy="${cy-76}" r="3.6" fill="${on?col:'rgba(255,255,255,.12)'}"/>`}
+  for(let i=0;i<SEG;i++){
+    const t0=i/SEG,t1=(i+1)/SEG,a0=ang(t0)+GAP/2,a1=ang(t1)-GAP/2;
+    const dim=t1>zr?'#C2553F':'#ECE6DA',opacity=t1>zr?'.5':'.1',d=arcPath(cx,cy,118,a0,a1);
+    s+=`<path d="${d}" fill="none" stroke="${dim}" stroke-opacity="${opacity}" stroke-width="18"/>
+        <path class="sweep" d="${d}" fill="none" stroke="${rgb(revColor((t0+t1)/2))}" stroke-width="18" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"/>`;
+  }
+  s+='<polygon class="needle" points="150,19 145,27 155,27" fill="#ECE6DA"/>';
+  if(o.lights)for(let i=0;i<9;i++){
+    const col=i<4?rgb(revColor(.3)):i<7?rgb(revColor(.68)):rgb(revColor(.92));
+    s+=`<circle class="lamp" cx="${cx-44+i*11}" cy="${cy-76}" r="3.6" fill="${col}" opacity=".12"/>`;
+  }
   s+=`<path d="${arcPath(cx,cy,92,148,212)}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/>`;
-  s+=`<path d="${arcPath(cx,cy,92,148,148+64*o.brake)}" fill="none" stroke="#E2432E" stroke-width="7"/>`;
+  s+=`<path class="braking" pathLength="1" stroke-dasharray="1 1" d="${arcPath(cx,cy,92,148,212)}" fill="none" stroke="#E2432E" stroke-width="7"/>`;
   s+=`<path d="${arcPath(cx,cy,92,32,-32,0)}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/>`;
-  s+=`<path d="${arcPath(cx,cy,92,32,32-64*o.gas,0)}" fill="none" stroke="#A6DC3A" stroke-width="7"/>`;
-  s+=`<text x="${cx}" y="${cy+6}" text-anchor="middle" dominant-baseline="central" font-family="Bahnschrift" font-weight="700" font-size="72" fill="#ECE6DA" style="font-stretch:85%;font-variant-numeric:tabular-nums">${o.speed}</text>`;
+  s+=`<path class="throttle" pathLength="1" stroke-dasharray="1 1" d="${arcPath(cx,cy,92,32,-32,0)}" fill="none" stroke="#A6DC3A" stroke-width="7"/>`;
+  s+=`<text x="${cx}" y="${cy+6}" text-anchor="middle" dominant-baseline="central" font-family="Bahnschrift" font-weight="700" font-size="72" fill="#ECE6DA" style="font-stretch:85%;font-variant-numeric:tabular-nums" class="velocity">${o.speed}</text>`;
   s+=`<text x="${cx}" y="${cy+50}" text-anchor="middle" font-family="Bahnschrift" font-weight="600" font-size="10.5" letter-spacing="2.4" fill="#8E918C">KM/H</text>`;
   s+=`<circle cx="${cx}" cy="${cy+118}" r="36" fill="#101413" stroke="rgba(236,230,218,.22)" stroke-width="1.5"/>`;
-  s+=`<text x="${cx}" y="${cy+117}" text-anchor="middle" dominant-baseline="central" font-family="Bahnschrift" font-weight="700" font-size="44" fill="#ECE6DA" style="font-stretch:85%">${o.gear}</text>`;
-  s+=`<rect x="${cx-64}" y="${cy+157}" width="128" height="20" fill="rgba(11,14,12,.74)"/><text x="${cx}" y="${cy+168}" text-anchor="middle" font-family="Bahnschrift" font-weight="600" font-size="10" letter-spacing="2.2" fill="#8E918C">${o.mode}</text>`;
+  s+=`<text x="${cx}" y="${cy+117}" text-anchor="middle" dominant-baseline="central" font-family="Bahnschrift" font-weight="700" font-size="44" fill="#ECE6DA" style="font-stretch:85%" class="gear-value">${o.gear}</text>`;
+  s+=`<rect x="${cx-64}" y="${cy+157}" width="128" height="20" fill="rgba(11,14,12,.74)"/><text x="${cx}" y="${cy+168}" text-anchor="middle" font-family="Bahnschrift" font-weight="600" font-size="10" letter-spacing="2.2" fill="#8E918C" class="drive-mode">${o.mode}</text>`;
   // assists: four equal tags that span exactly the width of the ring
   const n=o.aids.length,w=57,gap=8,x0=cx-(n*w+(n-1)*gap)/2;
-  for(let i=0;i<n;i++){const [name,val,lit]=o.aids[i],x=x0+i*(w+gap);s+=`<path d="M${x+5} -14H${x+w}V6H${x}V-9Z" fill="${lit?'rgba(48,39,26,.88)':'rgba(11,14,12,.8)'}" stroke="${lit?'#C9A063':'rgba(236,230,218,.22)'}"/><text x="${x+w/2}" y="-3.5" text-anchor="middle" dominant-baseline="central" font-family="Bahnschrift" font-weight="700" font-size="9.5" letter-spacing="1" fill="${lit?'#C9A063':'#8E918C'}">${name} ${val}</text>`}
+  for(let i=0;i<n;i++){const [name,val,lit]=o.aids[i],x=x0+i*(w+gap);s+=`<path class="assist-tag" d="M${x+5} -14H${x+w}V6H${x}V-9Z" fill="${lit?'rgba(48,39,26,.88)':'rgba(11,14,12,.8)'}" stroke="${lit?'#C9A063':'rgba(236,230,218,.22)'}"/><text x="${x+w/2}" y="-3.5" text-anchor="middle" dominant-baseline="central" font-family="Bahnschrift" font-weight="700" font-size="9.5" letter-spacing="1" fill="${lit?'#C9A063':'#8E918C'}">${name} ${val}</text>`}
   return `<svg viewBox="0 -20 300 364" width="296" height="359">${s}</svg>`;
 }
+// Retain the SVG. No markup parsing or storage access in the normal frame loop.
+let cluster=null,shiftLights=true;
 function renderCluster(now=performance.now()){
   if(!a)return;
-  const c=CARS[selected],speed=Math.hypot(a.u,a.v),sf=SURF[a.surface]||SURF['沥青'],max=Math.ceil(c.red*1.075/500)*500;
-  $('cluster').innerHTML=clusterSVG({rpm:smoothHudRpm(a.rpm,now),max,red:c.red,speed:speedometer(speed),gear:a.gear<0?'R':a.gear||'N',gas:a.gas,brake:a.brake,mode:(auto?L('自动','AUTO'):L('手动','MANUAL'))+' · '+L(sf[0],sf[1]),lights:getPref('shift-lights',true)!==false,aids:[['TC',assist.tc,a.tcCut>.08],['ABS',assist.abs,Math.max(a.absF,a.absR)>.08],['BC',assist.bc,a.bcCut>.05],['ESC',assist.esc,a.escCut>.29]]});
+  const c=CARS[selected],sf=SURF[a.surface]||SURF['沥青'];
+  const rpm=smoothHudRpm(a.rpm,now),speed=speedometer(Math.hypot(a.u,a.v)),gear=a.gear<0?'R':a.gear||'N';
+  const mode=(auto?L('自动','AUTO'):L('手动','MANUAL'))+' · '+L(sf[0],sf[1]);
+  const mask=(a.tcCut>.08?1:0)|(Math.max(a.absF,a.absR)>.08?2:0)|(a.bcCut>.05?4:0)|(a.escCut>.29?8:0);
+  const cfg=assist.tc+4*assist.abs+16*assist.bc+64*assist.esc;
+  if(!cluster||cluster.car!==c||cluster.cfg!==cfg||cluster.lights!==shiftLights){
+    const max=Math.ceil(c.red*1.075/500)*500,root=$('cluster');
+    root.innerHTML=clusterSVG({max,red:c.red,speed,gear,mode,lights:shiftLights,
+      aids:[['TC',assist.tc],['ABS',assist.abs],['BC',assist.bc],['ESC',assist.esc]]});
+    const one=q=>root.querySelector(q);
+    cluster={car:c,cfg,lights:shiftLights,max,bars:root.querySelectorAll('.sweep'),lamps:root.querySelectorAll('.lamp'),
+      needle:one('.needle'),brake:one('.braking'),gas:one('.throttle'),speed:one('.velocity'),gear:one('.gear-value'),
+      mode:one('.drive-mode'),tags:root.querySelectorAll('.assist-tag'),previous:-1,mask:-1};
+  }
+  const h=cluster;
+  const frac=clamp(rpm/h.max,0,1),n=h.bars.length;
+  if(h.previous!==rpm){
+    for(let i=0;i<n;i++){
+      const fill=clamp((frac*n-i)*270/(270-.9*n),0,1);
+      if(h.fill?.[i]===fill)continue;
+      (h.fill??=[])[i]=fill;h.bars[i].setAttribute('stroke-dashoffset',1-fill);
+    }
+    h.needle.setAttribute('transform','rotate('+(225+270*frac)+' 150 158)');
+    const count=clamp(Math.floor((rpm/c.red-.74)/.03)+1,0,9);
+    if(h.count!==count){
+      for(let i=0;i<h.lamps.length;i++)h.lamps[i].setAttribute('opacity',i<count?1:.12);
+      h.count=count;
+    }
+    h.previous=rpm;
+  }
+  if(h.mask!==mask){
+    h.tags.forEach((box,i)=>{
+      const lit=mask&(1<<i);
+      box.setAttribute('stroke',lit?'#C9A063':'rgba(236,230,218,.22)');
+      box.setAttribute('fill',lit?'rgba(48,39,26,.88)':'rgba(11,14,12,.8)');
+      box.nextElementSibling.setAttribute('fill',lit?'#C9A063':'#8E918C');
+    });
+    h.mask=mask;
+  }
+  if(h.u!==speed){h.u=speed;h.speed.textContent=speed}
+  if(h.g!==gear){h.g=gear;h.gear.textContent=gear}
+  if(h.caption!==mode){h.caption=mode;h.mode.textContent=mode}
+  if(h.b!==a.brake){h.b=a.brake;h.brake.setAttribute('stroke-dashoffset',1-a.brake)}
+  if(h.t!==a.gas){h.t=a.gas;h.gas.setAttribute('stroke-dashoffset',1-a.gas)}
 }
 function updateHud(){
   if(!a)return;
@@ -939,9 +1064,8 @@ function updateHud(){
     if(b.className!==cls)b.className=cls;
     if(b.firstChild.textContent!==text)b.firstChild.textContent=text;
   }
-  if(getPref('map-full',true)!==false)drawFull(a);
-  if(getPref('map-ahead',true)!==false){const want=clamp(speed/85,0,1)*6-a.brake*5+a.gas*3;aheadShift+=(want-aheadShift)*.25;drawAhead(a,aheadShift)}
-  renderCluster();
+  if(!$('mapFullBox').hidden)drawFull(a);
+  if(!$('mapAheadBox').hidden){const want=clamp(speed/85,0,1)*6-a.brake*5+a.gas*3;aheadShift+=(want-aheadShift)*.25;drawAhead(a,aheadShift)}
   const p=(a.inPit?Course.pit:Course.road).at(a.s),wrong=!a.inPit&&a.u*Math.cos(angle(a.yaw-p.yaw))<-3;
   const pitHint=a.inPit?(a.s<Course.pitSpeedStart?'60 km/h · '+Math.ceil(Course.pitSpeedStart-a.s)+' m':
     Course.pitLimited(a.s)?L('维修区','Pit lane')+' 60 km/h · '+Math.ceil(Course.pitSpeedEnd-a.s)+' m':L('出站 · 靠右','Exit · keep right')):'';
@@ -950,9 +1074,56 @@ function updateHud(){
   const n=$('notice');n.hidden=!msg;if(msg)n.lastChild.textContent=msg;
 }
 function failure(e){lobbyMusic.stop();$('fatal').hidden=false;$('fatal').textContent=L('无法启动三维画面。请检查浏览器或 WebView2 的硬件加速。技术信息：','Could not start the 3D view. Check hardware acceleration in the browser or WebView2. Details: ')+(e.message||e);console.error(e);window.chrome?.webview?.postMessage('graphics-error')}
+// Prefer stable frame times. Change only update cadence and culling under
+// pressure, never allocate render targets or compile shaders in the lap loop.
+const pacing={level:0,mean:0,slow:0,fast:0,last:0,due:0,peak:0,visiblePeak:0,window:0};
+function resetPacing(){
+ Object.assign(pacing,{level:0,mean:0,slow:0,fast:0,last:0,due:0,peak:0,visiblePeak:0,window:0});
+}
+function adaptFrame(now){
+ const f=pacing,ms=now-f.last;
+ f.last=now;
+ if(ms<1||ms>250||document.hidden)return;
+ f.mean=f.mean?f.mean+.12*(ms-f.mean):ms;
+ f.peak=Math.max(ms,f.peak);
+ if(now-f.window>1000){f.window=now;f.visiblePeak=f.peak;f.peak=0}
+ if(!gfxSettings.frameGuard){f.level=0;return}
+ const budget=1000/Math.min(gfxSettings.frameGuard,gfxSettings.fpsCap||240);
+ if(f.mean>budget*1.22){f.slow+=ms;f.fast=0}
+ else if(f.mean<budget*1.06){f.fast+=ms;f.slow=0}
+ else {f.fast=f.slow=0}
+ if(f.slow>=92){f.level=Math.min(2,f.level+1);f.slow=0}
+ if(f.fast>=2300){f.level=Math.max(0,f.level-1);f.fast=0}
+}
+function skipFrame(now){
+ const rate=gfxSettings.fpsCap;
+ if(phase!=='run'||!rate||document.hidden){pacing.due=0;return false}
+ const period=1000/rate;
+ if(now<pacing.due-.35)return true;
+ pacing.due=pacing.due&&now-pacing.due<period?pacing.due+period:now+period;
+ return false;
+}
+function updateRaceShadows(world,pos,now,level){
+ if(!gfxSettings.shadowResolution)return;
+ for(const [i,light] of world.cascades.entries()){
+   const sh=light.shadow;
+   const period=i?(1000/gfxSettings.farShadowHz)*(1+level):level===2?1000/60:0;
+   const movement=i?6:1.7;
+   const refresh=!sh.map||!period||!sh.anchor||now>=sh.nextRefresh||pos.distanceToSquared(sh.anchor)>movement*movement;
+   // A cached cascade must retain its previous shadow matrix as well as map.
+   sh.autoUpdate=false;
+   if(refresh){
+     sh.needsUpdate=true;
+     if(!sh.anchor)sh.anchor=new THREE.Vector3();
+     sh.anchor.copy(pos);sh.nextRefresh=now+period;
+   }
+ }
+}
 let measuredPhase='';
 function loop(now){
-  if(phase!==measuredPhase){measuredPhase=phase;perfLastFrame=perfFrameCount=perfFrameIndex=perfMemoryBytes=0}
+  if(phase!==measuredPhase){resetPacing();measuredPhase=phase;perfLastFrame=perfFrameCount=perfFrameIndex=perfMemoryBytes=0}
+  if(skipFrame(now)){requestAnimationFrame(loop);return}
+  if(phase==='run')adaptFrame(now);
   if(phase==='garage'||phase==='run'){renderer.info.reset();recordFrame(now)}
   const dt=clamp((now-(clockPrev||now))/1000,0,.15);clockPrev=now;
   if(phase==='garage'||phase==='boot'){

@@ -4,19 +4,19 @@
 
 # Ringko · Green Hell
 
-**v0.52** / Windows x64 / Offline time trial / Keyboard or standard gamepad / English & Chinese
+**v0.56** / Windows x64 / Offline time trial / Keyboard or standard gamepad / English & Chinese
 
 Pick a GT3 and take on the **25.378 km** lap linking the Nürburgring GP circuit and the Nordschleife. If a friend beats you by two seconds, trade lap codes, put their time on your HUD and find out which of the nine sectors made the difference.
 
-**New in v0.52**　Look for the continuous inside kerb at Schumacher S and the guardrail opening and grid pavers at Hohenrain. Marshals, shelters, worn fan paint and small bumps line the Nordschleife. Your previous saves are retained. Lap records are separate for this version.
+**New in v0.56**　The yellow kerb at the first left of Veedol is larger. You can still ride the red and white kerb, but cutting deeper puts a wheel on the raised section. Look for brake marks and fan paint around the lap. The HUD updates only what changes. We also fixed key rebinding, pause controls and launcher recovery. Existing saves are retained, with separate lap records for v0.56.
 
 ## Gameplay screenshots
 
-[![Hohenrain exit](docs/screenshots/v052-grid.jpg)](docs/screenshots/v052-grid.jpg)
+[![Schumacher S](docs/screenshots/v056-s2.jpg)](docs/screenshots/v056-s2.jpg)
 
 | Garage | Pit lane |
 | --- | --- |
-| [![Garage](docs/screenshots/v052-garage.jpg)](docs/screenshots/v052-garage.jpg) | [![Pit lane](docs/screenshots/v052-pit.jpg)](docs/screenshots/v052-pit.jpg) |
+| [![Garage](docs/screenshots/v056-garage.jpg)](docs/screenshots/v056-garage.jpg) | [![Pit lane](docs/screenshots/v056-pit.jpg)](docs/screenshots/v056-pit.jpg) |
 
 **[View all screenshots →](docs/screenshots.md)**
 
@@ -26,7 +26,7 @@ Pick a GT3 and take on the **25.378 km** lap linking the Nürburgring GP circuit
 2. Extract the entire ZIP into a fresh folder. Keep `Ringko.exe` beside the `game` folder and double-click it. The Windows launcher requires [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section). No game account or internet connection is needed to drive.
 3. Start with **Flying start** and the automatic gearbox. Cross the line in the race direction to start the clock. From the **Pit lane**, observe the 60 km/h limit and pass the checkpoints in order on your out lap.
 
-The v0.52 download is about 237 MiB. Extracted files use about 343 MiB, plus space for saves and cache. On the banner map, the orange square marks the start/finish line. Eight green timing gates divide the lap into nine sectors.
+The v0.56 download is about 237 MiB. Extracted files use about 343 MiB, plus space for saves and cache. On the banner map, the orange square marks the start/finish line. Eight green timing gates divide the lap into nine sectors.
 
 ## Garage
 
@@ -60,7 +60,7 @@ Go to **Settings → Laps → Lap codes**, select a completed lap and choose **C
 
 Codes carry the car number, lap status, total time and splits. Imported results are unverified and never count as personal bests.
 
-If the desktop launcher fails, open `game/index.html` in Chrome. Browser and desktop profiles are separate.
+If the launcher fails or the window stays blank, open `game/index.html` in Chrome. Browser and desktop profiles are separate.
 
 <details>
 <summary><strong>Troubleshooting and saves</strong></summary>

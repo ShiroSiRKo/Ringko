@@ -17,12 +17,14 @@ class TyreMarks {
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   mat.forceSinglePass=true;
   mat.onBeforeCompile=sh=>{
-    sh.vertexShader='varying float sectionU;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsectionU=uv.x;');
-    sh.fragmentShader='varying float sectionU;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      float shoulder=abs(sectionU-.5)*2.;
-      float grain=sin(sectionU*169.)*.065+sin(sectionU*49.)*.115;
-      float rib=1.-smoothstep(.003,.014,abs(abs(sectionU-.5)-.229));
-      diffuseColor.a*=(1.-smoothstep(.71,1.,shoulder))*(.80+grain-.18*rib);`);
+    sh.uniforms.rubberScuffs={value:SurfaceFilms.scuffs};
+    sh.vertexShader='varying vec3 rubberPos;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrubberPos=vec3(position.xz,uv.x);');
+    sh.fragmentShader='varying vec3 rubberPos; uniform sampler2D rubberScuffs;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float shoulder=abs(rubberPos.z-.5)*2.;
+      float breakup=texture2D(rubberScuffs,vec2((rubberPos.x+rubberPos.y)*.039,
+        rubberPos.z*.082+dot(rubberPos.xy,vec2(.0027,-.0041)))).r;
+      float bits=texture2D(rubberScuffs,rubberPos.xy*.152).r;
+      diffuseColor.a*=(1.-smoothstep(.54+bits*.4,1.,shoulder))*(.68+.76*breakup+.37*bits);`);
   };
   this.mesh=new t.Mesh(geo,mat);this.mesh.name='Rubber deposited by tyres';
   this.mesh.frustumCulled=false;this.mesh.renderOrder=1;scene.add(this.mesh);
@@ -49,13 +51,16 @@ class TyreMarks {
     const y=Ground.heightAt(x,-z);
     if(!Number.isFinite(y)||Math.abs(this.point.y-y)>.65){this.last[i]=null;continue}
     const ink=clamp((sliding-1)*.41,0,.54);
-    this.last[i]={x,y,z,ink};
+    const width=(i<2?.147:.16)*(.81+.32*ink+.12*Math.min(1,angle*4));
+    this.last[i]={x,y,z,ink:prev?ink:0,width};
     if(!prev||dist>5||Math.abs(y-prev.y)>.55*dist)continue;
-    const w=(i%2?.161:.145)/dist;
+    const forwardX=dx/dist,forwardZ=dz/dist;
     const k=this.cursor*4;
     for(let j=0;j<4;j++){
      const at=j<2?prev:this.last[i],side=j%2?1:-1;
-     this.p.setXYZ(k+j,at.x+dz*w*side,at.y+.012,at.z-dx*w*side);
+     // Reuse the previous contact's normal to close the inside of a turn.
+     at.nx??=forwardZ;at.nz??=-forwardX;
+     this.p.setXYZ(k+j,at.x+at.nx*at.width*side,at.y+.012,at.z+at.nz*at.width*side);
      this.ink.setXYZW(k+j,.012,.013,.014,at.ink);
     }
     this.cursor=(this.cursor+1)%this.limit;

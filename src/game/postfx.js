@@ -154,11 +154,11 @@ class RingkoPostFX {
  }
  setSize(settings){
   const fxaa=(Number(settings?.fxaa)||0)>0,bloom=(Number(settings?.bloom)||0)>0,depth=(Number(settings?.ssao)||0)>0||!!settings&&glassEnabled&&camMode===1;
-  const usePost=fxaa||bloom||depth;
+  const usePost=fxaa||bloom||depth||settings?.msaa>0;
   const count=bloom?3:0;
   if(!usePost){this.disposeTargets();return;}
   if(!this.enabled||!this.renderer.domElement.width)return;
-  const wantSamples=(depth&&this.msaaDepthBroken)?0:this.maxSamples;
+  const wantSamples=(depth&&this.msaaDepthBroken)?0:Math.min(this.maxSamples,settings?.msaa??0);
   const w=this.renderer.domElement.width,h=this.renderer.domElement.height;
   if(w===this.width&&h===this.height&&this.levels.length===count&&this.hasDepth===depth&&this.hasLdr===fxaa&&this.samples===wantSamples)return;
   this.disposeTargets();
@@ -180,7 +180,7 @@ class RingkoPostFX {
   const fxaa=Math.max(0,Math.min(1,(Number(settings?.fxaa)||0)/100));
   const bloomGain=Math.max(0,Math.min(1,(Number(settings?.bloom)||0)/100))*.35;
   const ssao=Math.max(0,Math.min(1,(Number(settings?.ssao)||0)/100));
-  if(!this.enabled||this.failed||(!fxaa&&!bloomGain&&!ssao)){this.renderer.render(scene,camera);return;}
+  if(!this.enabled||this.failed||(!fxaa&&!bloomGain&&!ssao&&!settings.msaa&&!(camMode===1&&glassEnabled))){this.renderer.render(scene,camera);return;}
   this.setSize(settings);if(!this.target){this.renderer.render(scene,camera);return;}
   const r=this.renderer,oldTone=r.toneMapping,oldExposure=r.toneMappingExposure;
   try{

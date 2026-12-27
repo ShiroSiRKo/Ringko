@@ -90,11 +90,55 @@ const TracksideProps=(()=>{
      for(let i=0;i<7;i++){let j=(i+1)%7;quad(o,a[i],b[i],b[j],a[j],color)}
      for(let i=1;i<6;i++)push(o,[b[0],b[i+1],b[i]],color)
    }
+   // Folded knees meet the seat pan. Chair and spectator are one
+   // instanced model, so they cannot separate on a change of detail level.
+   const seated=id===6;
+   if(seated){
+     box(o,0,.426,-.036,.54,.058,.49,0x243d53);
+     box(o,0,.694,-.263,.58,.55,.062,0x324c61);
+     for(const k of [-1,1]){
+       const x=k*.204;
+       for(const leg of [-1,1])section(x,-.04,leg*.24,.023,.033,x,.456,-leg*.23,.024,.03,0x808489);
+       section(x,.455,-.226,.021,.023,x,.73,-.27,.022,.026,0x909794);
+       section(k*.156,.05,.391,.058,.081,k*.14,.492,.309,.093,.091,0x384455);
+       section(k*.14,.46,.32,.089,.058,k*.105,.587,-.05,.112,.134,0x384455);
+       box(o,k*.159,.06,.437,.134,.114,.272,TRIM);
+     }
+   }
+   const torso=o.p.length;
    const pants=marshal?coat:id%2?0x32363b:0x354660;
    for(const sign of [-1,1]){
      const foot=sign*(id%3===1?.15:.117);
-     section(foot,0,.045,.071,.143,foot,.102,.025,.074,.117,0x242422);
-     section(foot,.07,0,.069,.08,sign*.094,.87,0,.099,.123,pants);
+     if(!seated){
+       const toe=id===0||id===4?sign*.12:0;
+       section(foot,0,.045+toe,.071,.143,foot,.102,.025+toe,.074,.117,0x242422);
+       section(foot,.07,toe,.069,.08,sign*.094,.87,0,.099,.123,pants);
+     }
+     if(seated||id===7){
+       const y=seated?.991:1.545,z=seated?.381:.372,elbow=seated?1.079:1.272;
+       section(sign*.19,1.351,0,.087,.104,sign*.24,elbow,.184,.064,.081,coat);
+       section(sign*.24,elbow,.184,.058,.064,sign*.105,y,z,.046,.055,skin);
+       box(o,sign*.098,y,z,.083,.103,.086,skin);
+       if(id===7&&sign>0){
+         box(o,0,y,.381,.181,.097,.026,0x181a1d);
+         box(o,.059,y+.018,.397,.028,.023,.011,0x617585);
+       }
+       continue;
+     }
+     // Two hands supporting a camera, a raised flag or a cup.
+     if(!marshal&&id===3){
+       section(sign*.2,1.374,0,.08,.1,sign*.25,1.243,.18,.067,.075,coat);
+       section(sign*.25,1.243,.18,.06,.063,sign*.106,1.564,.225,.044,.06,coat);
+       box(o,sign*.114,1.56,.213,.085,.11,.108,skin);
+       continue;
+     }
+     if(!marshal&&id===4&&sign===1){
+       section(.195,1.352,0,.08,.1,.28,1.069,.06,.055,.075,coat);
+       section(.28,1.069,.06,.056,.055,.16,1.25,.243,.046,.056,skin);
+       box(o,.16,1.29,.24,.083,.129,.084,0xce6b29);
+       box(o,.16,1.36,.24,.088,.016,.088,0xe9e6dd);
+       continue;
+     }
      const up=(id===1&&sign===1)||id===5;
      section(sign*.19,1.365,0,.087,.112,sign*.274,up?1.56:1.10,.04,.066,.077,coat);
      section(sign*.274,up?1.56:1.10,.04,.065,.073,sign*.26,up?1.80:.865,up?.148:.143,.045,.049,marshal||id%2?coat:skin);
@@ -106,6 +150,52 @@ const TracksideProps=(()=>{
    section(0,1.49,.019,.072,.085,0,1.652,.01,.108,.114,skin);
    section(0,1.623,.003,.111,.119,0,1.716,.002,.085,.095,id%2?0x302921:coat);
    if(id%2===0)box(o,0,1.638,.113,.192,.018,.125,coat);
+   if(!marshal){
+     if(id===3){
+       box(o,0,1.575,.209,.217,.133,.097,0x222327);
+       box(o,0,1.573,.305,.124,.124,.12,0x393a38);box(o,0,1.573,.455,.135,.134,.23,0xb6b4a6);
+       for(const z of [.387,.491,.58])box(o,0,1.573,z,.144,.144,.046,TRIM);
+       box(o,0,1.573,.607,.112,.112,.014,0x243745);
+       box(o,0,1.482,.41,.07,.063,.125,TRIM);
+     }
+     if(id===1){
+       box(o,.26,1.9,.14,.017,.57,.017,0xe7dfc9);
+       for(let i=0;i<3;i++)box(o,.46,2.151-.074*i,.14,.39,.075,.018,[0x252628,0xc3302f,0xfed452][i]);
+     }
+     if(id===5){
+       box(o,0,1.895,.14,.69,.117,.029,0x384c80);
+       for(const k of [-1,1]){
+         box(o,k*.295,1.824,.134,.066,.233,.042,0x354879);
+         box(o,k*.295,1.741,.134,.068,.025,.046,0xedeade);
+       }
+     }
+     const trim=id%2?0xd1ccc1:0x49515a;
+     section(0,.805,0,.198,.139,0,.851,0,.199,.14,0x212427);
+     if(id===2||id===3||id===7){
+       box(o,0,1.136,-.168,.332,.406,.145,0x30363a);
+       box(o,0,1.023,-.251,.237,.153,.056,0x485358);
+       for(const k of [-1,1])box(o,k*.132,1.27,.103,.041,.285,.038,0x40464a);
+     }
+     for(const k of [-1,1]){
+       if(id%2)box(o,k*.041,1.59,.105,.023,.012,.012,0x493c34);
+       if(id===0||id===4||id===1)box(o,k*.18,1.261,.085,.066,.059,.043,trim);
+     }
+     if(id%2===0||id===5){
+       box(o,0,1.68,.101,.083,.031,.027,0xdfdfd6);
+       section(0,1.632,.001,.112,.119,0,1.651,.006,.111,.116,0x23282b);
+     }
+     if(id===1||id===4||id===0){
+       box(o,0,1.096,.145,.018,.46,.013,trim);
+       box(o,-.079,1.319,.134,.071,.043,.023,0xca983c);
+     }
+     if(id%2===0)box(o,0,1.581,.122,.172,.04,.037,0x202429);
+     if(id===4||id===2||id===7)for(const v of [-1,1])box(o,v*.111,1.58,0,.05,.106,.088,0xe39021);
+     box(o,0,1.392,0,.305,.064,.252,id===4?0x587058:0x292e32);
+     box(o,0,1.144,.141,.076,.114,.014,id%3?0xc6b49d:0x56839c);
+   }
+   if(seated)for(let i=torso;i<o.p.length;i+=3){
+     o.p[i+1]-=.339;o.p[i+2]+=(o.p[i+1]-.62)*.125;
+   }
    if(marshal){
      const tape=0xe8e7c8,black=0x252a30;
      for(const y of [.94,1.22])section(0,y,0,.232,.148,0,y+.053,0,.234,.149,tape);
@@ -119,9 +209,11 @@ const TracksideProps=(()=>{
        box(o,.114*sign,1.62,.005,.055,.13,.093,black);
      }
    }
-   return finish(o);
+   const mesh=finish(o);
+   if(!marshal)mesh.setAttribute('pose',new T.BufferAttribute(new Uint8Array(o.p.length/3).fill(id),1));
+   return mesh;
  }
- const spectators=[0x384961,0xb84131,0xddd7c7,0x394538,0x29313b,0xd79e42].map((coat,id)=>figure(coat,id));
+ const spectators=[0x384961,0xb84131,0xddd7c7,0x394538,0x29313b,0xd79e42,0x536351,0x9dabae].map((coat,id)=>figure(coat,id));
  const marshals=[figure(0xf85c15,0,true),figure(0xe54816,2,true)];
  const campers=[
   (()=>{const o=part(),h=.975;
@@ -168,6 +260,10 @@ const TracksideProps=(()=>{
    g.fillStyle='#efede4';g.fillRect(x+7,7,242,114);
    g.fillStyle='#15171a';g.font='bold 96px Arial';g.textAlign='center';g.textBaseline='middle';
    g.fillText(String(n),x+128,68);
+   const film=g.createLinearGradient(0,60,0,128);
+   film.addColorStop(0,'rgba(115,97,69,0)');film.addColorStop(1,'rgba(73,54,33,.53)');
+   g.fillStyle=film;g.fillRect(x,60,256,68);
+   g.fillStyle='rgba(87,72,50,.42)';for(let j=0;j<244;j++)g.fillRect(x+(j*177)%256,126-((j*43)%127)**2/362,1+j%5,1+j%3);
   });
  });
  const boardUV=n=>{const i=Math.max(0,BOARDS.indexOf(n));return [i/4,0,(i+1)/4,1];};

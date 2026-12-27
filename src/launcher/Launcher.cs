@@ -8,7 +8,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("Ringko: Green Hell")]
 [assembly: AssemblyProduct("Ringko: Green Hell — Nürburgring Time Trial")]
 [assembly: AssemblyDescription("Ringko: Green Hell — Nürburgring Time Trial")]
-[assembly: AssemblyVersion("0.52.0.0")]
+[assembly: AssemblyVersion("0.56.0.0")]
 class GameWindow : Form {
     WebView2 view = new WebView2();
     FormBorderStyle oldStyle;
@@ -49,7 +49,7 @@ class GameWindow : Form {
     }
     Timer startup = new Timer();
     void ShowFallback(string message){
-        startup.Stop();status.Text=message;alternate.Visible=true;loading.BringToFront();
+        startup.Stop();status.Text=message;alternate.Visible=true;loading.Visible=true;loading.BringToFront();
     }
     void OpenBrowser(){
         try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(game,"index.html")){UseShellExecute=true});Close();}
@@ -58,7 +58,7 @@ class GameWindow : Form {
     GameWindow(){
         cutoff.Tick+=delegate{StopMotor();};Deactivate+=delegate{StopMotor();};FormClosing+=delegate{StopMotor();};
         game=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"game");
-        Text="Ringko: Green Hell · v0.52 · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
+        Text="Ringko: Green Hell · v0.56 · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
         ClientSize=new Size(1366,768); MinimumSize=new Size(820,550);
         StartPosition=FormStartPosition.CenterScreen;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -97,7 +97,10 @@ class GameWindow : Form {
                     if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited || e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited)
                         ShowFallback("WebView2 渲染中断，可使用浏览器启动。");
                 };
-                core.Navigate("https://ringko.local/index.html?v=road46");
+                core.NavigationCompleted+=(s,e)=>{
+                    if(!e.IsSuccess)ShowFallback("未能加载本地页面。请检查解压目录，或使用浏览器启动。");
+                };
+                core.Navigate("https://ringko.local/index.html?v="+typeof(GameWindow).Assembly.GetName().Version);
             }catch(Exception ex){ShowFallback("WebView2 启动失败。\n"+ex.Message);}
         };
     }

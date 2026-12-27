@@ -142,8 +142,8 @@ const Ground=(()=>{
     const candidates=new Set(),cuts=new Map(),extra=[],cache=new Map();
     const {road}=Course;
     for(const p of road.pts){
-      if(p.alignment===undefined||p.s>=24671)continue;
-      const reach=Course.serviceApron(p.s)>0?21:12;
+      if((p.alignment===undefined&&(p.s<3975||p.s>4195))||p.s>=24671)continue;
+      const reach=Course.serviceApron(p.s)>0||Course.gpBranch(p.s)>0?23:12;
       for(let x=Math.floor((p.x-reach)/scale);x<=Math.floor((p.x+reach)/scale);x++)
       for(let z=Math.floor((p.z-reach)/scale);z<=Math.floor((p.z+reach)/scale);z++)
        for(const f of buckets.get(key(x,z))||[])candidates.add(f);
@@ -151,10 +151,11 @@ const Ground=(()=>{
     function vertex(id){
       if(cache.has(id))return cache.get(id);
       const h=Course.projectRoad(v[id]*.001,v[id+2]*.001);
-      const active=h&&h.s<24671&&road.pts[Math.round(h.s/road.step)%road.N].alignment!==undefined;
+      const active=h&&h.s<24671&&(road.pts[Math.round(h.s/road.step)%road.N].alignment!==undefined||h.s>=3980&&h.s<4190);
       // Use a few cm of overlap under the kerb. Leave other road surfaces
       // alone when an apron or a branch crosses a road boundary.
-      const apron=h&&h.d<0?Course.serviceApron(h.s):0;
+      const apron=!h?0:h.d<0?Course.serviceApron(h.s):h.s>=4092&&h.s<4188?
+        Math.max(0,Course.limits(h.p,h.s,false,1)-h.p.w):Course.gpBranch(h.s);
       const point={id,active,apron,gap:h?h.gap-h.p.w-apron-.055:1000};
       cache.set(id,point);return point;
     }
@@ -249,10 +250,18 @@ const Ground=(()=>{
     }
     for(const b of groups.values()){
       const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));
-      geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));geo.setAttribute('uv1',new T.Float32BufferAttribute(b.uv1,2));geo.setIndex(b.index);if(b.offset.length){geo.setAttribute('roadMetres',new T.Float32BufferAttribute(b.imprint,2));geo.setAttribute('roadOffset',new T.Float32BufferAttribute(b.offset,1));geo.setAttribute('rubberLine',new T.Float32BufferAttribute(b.wear,2));}
+      geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));geo.setAttribute('uv1',new T.Float32BufferAttribute(b.uv1,2));geo.setIndex(b.index);if(b.offset.length){geo.setAttribute('roadMetres',new T.Float32BufferAttribute(b.imprint,2));geo.setAttribute('roadOffset',new T.Float32BufferAttribute(b.offset,1));geo.setAttribute('rubberLine',new T.Float32BufferAttribute(b.wear,2));
+        // Both edges must be available even on a triangle spanning the road.
+        const traffic=new Uint8Array(b.offset.length*4);
+        for(let j=0;j<traffic.length;j++)traffic[j]=Math.round(255*DriveWear.at(b.imprint[(j>>2)*2],j%4));
+        geo.setAttribute('traffic',new T.BufferAttribute(traffic,4,true));
+        const skid=new Uint8Array(traffic.length);
+        for(let j=0;j<skid.length;j++)skid[j]=DriveWear.braking(b.imprint[(j>>2)*2],j%4);
+        geo.setAttribute('brakePass',new T.BufferAttribute(skid,4,true));}
       const object=new T.Mesh(geo,mats[b.type]);object.receiveShadow=true;object.userData.pavement=b.type!==0;scene.add(object);
 
     }
+    return mats[0];
   }
   function railProfile(path,offsets){
     const n=path.N,index=i=>path.loop?(i+n)%n:clamp(i,0,n-1);

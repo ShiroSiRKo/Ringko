@@ -181,9 +181,60 @@ function trackDecals(scene){
      stamp(grit[Math.floor(rand()*grit.length)],road,s,side*offset,.65+rand()*.6,2.3+rand()*4.4,(rand()-.5)*.13,.014);
    }
  }
+ // Weathered spectator paint in small groups. Keep it on asphalt and away
+ // from pit instructions, timing stripes and the entrances to the carousels.
+ const fanNotes=[
+   [4779,-1.06,'AUF!',0],[4785,1.24,'E + T',5],[4811,-1.2,'#7',3],
+   [5126,1.5,'24 / 7',1],[5365,-.9,'KÖLN',0],[5371,1.45,'1968',2],
+   [6797,1.37,'BERG',1],[7082,-.72,'EIFEL!',5],[7180,.94,'2:00',0],
+   [9174,-1.38,'MIA',2],[9195,-.85,'HÖLLE',0],[9199,1.65,'24',3],
+   [9250,1.72,'07',5],[9296,-.98,'DANKE',1],[9331,-1.38,'K + M',0],
+   [11268,-1.37,'HANS',1],[11276,1.02,'GT',0],[11706,.58,'ADENAU',0],
+   [11713,-1.66,'04',3],[11760,.48,'LOU',2],[11802,-1.2,'J + S',1],
+   [12012,-1.12,'EIFEL',5],[12416,-.77,'NORD',0],[13870,.9,'R + A',1],
+   [15624,1.56,'24H',0],[15633,-.54,'BIS BALD',2],[16135,.35,'GAS!',0],
+   [17188,-1.41,'KARL',1],[17206,1.28,'GT3',3],[17571,-1.19,'WIPPER',0],
+   [17682,1.64,'M + E',1],[17730,-.91,'V8',2],[18202,-.89,'EIFEL',0],
+   [18209,1.6,'24',2],[18229,-.83,'NUR HIER',1],[18240,.72,'A + K',0],
+   [18265,1.46,'1999',5],[18291,-.97,'TOM!',1],[18356,.4,'VOLLGAS',0],
+   [18460,-1.34,'B + M',0],[18469,1.61,'9',3],[18758,-1.15,'FLUG',1],
+   [19108,.14,'NACHT',0],[19639,-1.25,'G.T.',5],[20596,.7,'WEITER',1],
+   [21376,-1.72,'R + S',0],[21717,1.33,'24h',2],[24218,-.95,'NORD',1]
+ ];
+ let newPaint=0;
+ for(const [s,d,label,ink] of fanNotes){
+   const angle=(rand()-.5)*.85,h=1.04+rand()*1.08;
+   const room=Math.min(...[-2,0,2].map(u=>road.at(s+u).w))-.32-Math.abs(d);
+   const w=Math.min(room*2-h*Math.abs(Math.sin(angle)),1.3+label.length*.62+rand());
+   if(w<1.4)continue;
+   const font=['marker','impact','cond','script'][Math.floor(rand()*4)];
+   const block=item(w,h,58,(c,x,y)=>scrawl(c,x,y,label,chalk[ink],font),5+rand()*3);
+   if(block){stamp(block,road,s,d,w,h,angle,.017);newPaint++}
+ }
+ // Hand-painted outlines interleaved with the lettering.
+ const symbols=['heart','flag','heart','flag'].map((shape,i)=>item(1.6,1.5,62,(c,w,h)=>{
+   c.scale(w,h);c.lineJoin='round';c.lineCap='round';
+   c.fillStyle=c.strokeStyle=chalk[[3,0,1,2][i]];c.lineWidth=.053;
+   c.beginPath();
+   if(shape==='heart'){
+     c.moveTo(.5,.89);c.bezierCurveTo(-.49,.32,.35,-.21,.48,.31);
+     c.bezierCurveTo(.79,-.27,1.27,.37,.5,.89);c.stroke();
+   }else{
+     c.moveTo(.12,.91);c.lineTo(.19,.1);c.stroke();
+     for(let a=0;a<5;a++)for(let b=0;b<3;b++)if((a+b)%2===0)
+       c.fillRect(.193+.138*a-.016*b,.107+.153*b+.024*Math.sin(1.7*a),.136,.149);
+   }
+ },7));
+ for(const [s,d] of [[4780,1.48],[9196,1.84],[11276,-1.78],[11710,-.14],[15625,-1.54],[17730,1.87],[18202,1.86],[18265,-1.32],[18470,-1.43],[19112,1.12],[20595,-2.1]]){
+   const symbol=symbols[Math.floor(rand()*4)];
+   if(symbol&&road.at(s).w>Math.abs(d)+1.25){stamp(symbol,road,s,d,1.6,1.5,(rand()-.5)*.62,.017);newPaint++}
+ }
+ scene.userData.fanPaint=newPaint;
  if(!pos.length)return;
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
  const material=new T.MeshLambertMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ // One transparent pass is enough for each flat, double-sided decal.
+ material.forceSinglePass=true;
  const mesh=new T.Mesh(geo,material);mesh.receiveShadow=true;mesh.renderOrder=2;scene.add(mesh);
 }
