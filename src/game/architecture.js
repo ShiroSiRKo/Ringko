@@ -99,31 +99,6 @@ function circuitArchitecture(scene){
    group.add(stay);
   }
  }
- // Forestry crossing, way 29898554. Keep the piers at the surveyed ends.
- const crossing=new T.Group(),stepX=35.7,stepZ=-53.8,span=Math.hypot(stepX,stepZ);
- crossing.position.set(1061.55,Course.road.at(23843).h+5.9,-1048.2);
- crossing.rotation.y=Math.atan2(stepZ,stepX);scene.add(crossing);
- const concrete=new T.MeshStandardMaterial({color:0x9d9c91,roughness:.92});
- const pieces=[];
- function member(x,y,z,w,h,d,material){
-  const geo=new T.BoxGeometry(w,h,d),mesh=new T.Mesh(geo,material);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;crossing.add(mesh);
- }
- member(0,0,0,span,.83,4.6,concrete);
- const board=document.createElement('canvas');board.width=768;board.height=104;
- const mark=board.getContext('2d');mark.fillStyle='#263138';mark.fillRect(0,0,768,104);
- mark.fillStyle='#e2e4e3';mark.textAlign='center';mark.textBaseline='middle';mark.font='bold 78px Arial';
- mark.fillText('WAY AHEAD',384,53,706);
- const banner=new T.CanvasTexture(board);banner.colorSpace=T.SRGBColorSpace;
- const panel=new T.Mesh(new T.PlaneGeometry(12.3,1.29),new T.MeshLambertMaterial({map:banner,side:T.DoubleSide}));
- panel.position.set(0,.33,2.35);crossing.add(panel);
- for(const side of [-1,1]){
-  member(side*(span/2-.7),-3.75,0,1.15,7.5,5.05,concrete);
-  member(0,.55,side*2.18,span,.45,.21,concrete);
-  for(const h of [.90,1.29])member(0,h,side*2.18,span,.061,.055,steel);
-  for(let i=0;i<17;i++)pieces.push([mix(-span/2,span/2,i/16),.98,side*2.18]);
- }
- const posts=new T.InstancedMesh(new T.BoxGeometry(.065,.70,.065),steel,pieces.length),matrix=new T.Matrix4();
- pieces.forEach((v,i)=>posts.setMatrixAt(i,matrix.makeTranslation(...v)));posts.computeBoundingSphere();crossing.add(posts);
  // Signs follow the real facade's longest road-facing edge. The dimensions
  // are fitted to the LoD2 building envelope, with all supports on the facade.
  for(const [type,poly,title] of GP_BUILDINGS){
@@ -175,11 +150,12 @@ function buildCrossings(scene){
  const metal=new T.MeshStandardMaterial({color:0x829097,roughness:.62,metalness:.35});
  const concrete=SurfaceFilms.concrete();
  const panels={
-  ravenol:[[.26,'','#dadfe1',''],[.46,'RAVENOL','#22345a','#f0d477'],[.28,'','#dadfe1','']],
+  ravenol:[[1,'RAVENOL','#1c3159','#f3d064']],
   hyundai:[[.59,'HYUNDAI  N','#d7e4eb','#263845'],[.205,'FALKEN','#19528b','#f2f5fa'],[.205,'FALKEN','#11477e','#f2f5fa']],
   white:[[1,'','#deded8','']],
   hr:[[.32,'H&R','#deddd7','#1e2630'],[.34,'H&R','#deddd7','#1e2630'],[.34,'H&R','#deddd7','#1e2630']],
   xiaomi:[[.11,'','#d8d9cf',''],[.78,'xiaomi SU7 Ultra','#1c2021','#f4f1e7'],[.11,'','#d8d9cf','']],
+  bilstein:[[.17,'BILSTEIN','#175692','#f3f5ee'],[.66,'WAY AHEAD.','#252d37','#f1f2ee'],[.17,'BILSTEIN','#175692','#f3f5ee']],
   audi:[[1,'Audi Sport','#171b20','#ecebe7','#e72d35']],
   return:[[.20,'AUTO BILD sportscars','#deded7','#28282b'],[.14,'H&R','#deded7','#243042'],
           [.37,'RAVENOL','#244273','#f0d477'],[.29,'AUTO BILD sportscars','#deded7','#28282a']]
@@ -197,9 +173,14 @@ function buildCrossings(scene){
      c.font=mark?'bold '+Math.round(h*.68)+'px Arial':'italic 900 '+Math.round(h*.64)+'px Arial';
      c.textBaseline='middle';c.textAlign='center';
      const markWidth=mark?h*.80:0;
-     const textWidth=Math.min(c.measureText(name).width,width*.91-markWidth);
+     const textWidth=width*(span.face==='audi'?.53:.90)-markWidth;
      const labelX=left+(width+markWidth)/2;
-     c.fillText(name,labelX,h*.54,textWidth);
+     c.save();c.translate(labelX,h*.54);
+     c.scale(textWidth/c.measureText(name).width,name==='BILSTEIN'?.44:1);
+     c.fillText(name,0,0);c.restore();
+     if(name==='BILSTEIN'){
+      c.fillStyle='#f3d439';c.fillRect(left,h*.05,width,.08*h);c.fillRect(left,h*.87,width,.08*h);
+     }
      if(mark){
       const x=labelX-textWidth/2-h*.72;
       c.fillStyle=mark;c.beginPath();c.moveTo(x+h*.16,h*.24);c.lineTo(x+h*.66,h*.24);
@@ -231,18 +212,28 @@ function buildCrossings(scene){
    const mid=from.lerp(to,.5),m=box(mid.x,mid.y,mid.z,r,delta.length(),r,steel);
    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
   }
-  const mid=(left+right)*.5,half=span.half,signHeight=span.face==='hyundai'?1.82:bridge?.98:.92;
+  const mid=(left+right)*.5,half=span.half,signHeight=span.h??.92;
+  const foot=span.face==='bilstein';
   const deckBottom=top-(bridge?1.12:.68);
   if(bridge){
-   box(mid,(top+deckBottom)*.5,0,width+1.75,top-deckBottom,half*2,concrete);
-   for(const z of [-half+.64,half-.64])box(mid,deckBottom-.15,z,width+.38,.30,.47,concrete);
+   // The pedestrian crossing continues left across the B258. Its sign is
+   // centred on the circuit opening rather than the entire walkway.
+   const west=foot?right-Math.hypot(35.7,53.8):left;
+   const length=right-west,centre=(right+west)*.5;
+   box(centre,(top+deckBottom)*.5,0,length+1.75,top-deckBottom,half*2,concrete);
+   for(const z of [-half+.64,half-.64])box(centre,deckBottom-.15,z,length+.38,.30,.47,concrete);
+   const rim=new T.MeshStandardMaterial({color:0x834037,roughness:.81});
+   const count=Math.ceil(length/2.25),posts=new T.InstancedMesh(new T.BoxGeometry(.074,1.35,.076),rim,2*(count+1));
+   const matrix=new T.Matrix4();let post=0;
    for(const z of [-half+.10,half-.10]){
-    box(mid,top+.23,z,width+1.75,.46,.19,concrete);
-    box(mid,top+1.05,z,width+1.75,.085,.095,steel);
-    for(let i=0;i<=12;i++)box(left-.75+(width+1.5)*i/12,top+.67,z,.056,.85,.061,metal);
+    box(centre,top+.14,z,length+1.75,.28,.19,concrete);
+    box(centre,top-.23,z+Math.sign(z)*.19,length+1.75,.12,.06,rim);
+    for(const h of [.68,1.12,1.56])box(centre,top+h,z,length+1.75,.058,.087,steel);
+    for(let i=0;i<=count;i++)posts.setMatrixAt(post++,matrix.makeTranslation(west-.75+(length+1.5)*i/count,top+.91,z));
    }
-   for(const x of [left,right]){
-    const base=Math.min(baseAt(x,-half*.66),baseAt(x,half*.66))-.29;
+   posts.computeBoundingSphere();posts.castShadow=true;group.add(posts);
+   for(const x of foot?[west,left,right]:[left,right]){
+    const base=Math.min(baseAt(x,-half*.66),baseAt(x,half*.66),deckBottom-.5)-.29;
     box(x,(base+deckBottom)*.5,0,1.30,deckBottom-base,half*2-.12,concrete);
     box(x,deckBottom-.23,0,1.83,.46,half*2+.23,concrete);
    }
@@ -266,15 +257,20 @@ function buildCrossings(scene){
     for(let j=0;j<num;j++){
      const a=left+width*j/num,b=left+width*(j+1)/num;
      strut([a,underside,z],[b,top+.45,z],.083);
+     if(j<num*.26||j>=num*.74)strut([a,top+.45,z],[b,underside,z],.074);
     }
    }
    for(let j=0;j<=6;j++)box(left+width*j/6,underside,0,.11,.13,depth,metal);
   }
-  if(span.face!=='white'||!bridge){
-   const face=fascia(span,width,signHeight),depth=bridge?.13:.29;
-   const panelZ=bridge?half+depth*.49:half*.75+.13;
-   const panelY=bridge?top-signHeight*.52:top-.025;
-   box(mid,panelY,panelZ,width-.2,signHeight,depth,[steel,steel,steel,steel,face,steel]);
+  const signWidth=width*(span.ratio||1)-.2,depth=bridge?.15:.29;
+  const face=fascia(span,signWidth,signHeight);
+  const panelZ=bridge?half+.23:half*.75+.16;
+  const panelY=bridge?top+.24:top-.025;
+  box(mid,panelY,panelZ,signWidth,signHeight,depth,[steel,steel,steel,steel,face,steel]);
+  for(const y of [-1,1])box(mid,panelY+y*signHeight*.5,panelZ,signWidth+.09,.051,depth+.075,metal);
+  if(foot){
+   box(mid,panelY,-panelZ,signWidth,signHeight,depth,[steel,steel,steel,steel,steel,face]);
+   box(mid,deckBottom+.034,0,width-.2,.066,half*1.6,steel);
   }
  }
 }

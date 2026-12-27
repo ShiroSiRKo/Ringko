@@ -22,8 +22,12 @@ const Barriers=(()=>{
      if(rail.wall)add(edge(p,rail.a-.42),edge(q,rail.b-.42),lo,hi);
     }
    }else for(const side of [-1,1])if(Course.hasRail(p.s,side))
-    add(edge(p,side*(Course.limits(p,p.s,false,side)-.045)),edge(q,side*(Course.limits(q,q.s,false,side)-.045)),lo,hi);
+    add(edge(p,side*(Course.limits(p,p.s,false,side)-.045)),edge(q,side*(Course.railEnd(q,side)-.045)),lo,hi);
   }
+ }
+ for(let i=1;i<Course.accessRail.length;i++){
+  const a=Course.accessRail[i-1],b=Course.accessRail[i];
+  add(edge(a.p,a.d+.045),edge(b.p,b.d+.045),Math.min(a.p.h,b.p.h)-1.3,Math.max(a.p.h,b.p.h)+1.6);
  }
  const pitWork=Course.pitWork;
  for(const index of pitWork.desks){

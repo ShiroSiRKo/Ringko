@@ -2,6 +2,60 @@
 const Ground=(()=>{
   function unpack(text,Type){const chars=atob(text),bytes=new Uint8Array(chars.length);for(let i=0;i<chars.length;i++)bytes[i]=chars.charCodeAt(i);return new Type(bytes.buffer)}
   const v=unpack(GROUND_TIN.v,Int32Array),faces=unpack(GROUND_TIN.i,Uint32Array),surface=unpack(GROUND_TIN.m,Uint8Array);
+  // The surveyed TIN contains five longitudinal strips. Move the interior
+  // vertices before spatial indexing, so cameras, shadows and tyres agree.
+  const panelUV=new Map(),panelFaces=new Set();
+  for(const {first,last,rows} of Course.bowls){
+    for(const {i,xs,ys} of rows){
+      const p=Course.road.pts[i];
+      for(let lane=1;lane<=3;lane++){
+        const id=4+lane*Course.road.N+i,k=3*id;
+        const orig=(lane-2)*.41*p.w,cs=Math.cos(p.yaw),sn=Math.sin(p.yaw);
+        if(Math.hypot(v[k]*.001-p.x-orig*cs,v[k+2]*.001-p.z+orig*sn)>.008)
+          throw Error('TIN strip mismatch at '+i+' lane '+lane);
+        v[k]=Math.round((p.x+xs[lane]*cs)*1000);
+        v[k+1]=Math.round((p.h+ys[lane])*1000);
+        v[k+2]=Math.round((p.z-xs[lane]*sn)*1000);
+        if(lane<=2&&i>=first&&i<=last)panelUV.set(id,[lane-1,(i-first)/4]);
+      }
+    }
+  }
+  // A few cells contain survey infill points in addition to the five
+  // regular columns. Warp these along with the cell to prevent inverted
+  // triangles, isolated asphalt patches and spikes under the wheels.
+  const innerId=id=>{
+    const k=id-4,lane=Math.floor(k/Course.road.N),i=k%Course.road.N;
+    return lane>=1&&lane<=3&&Course.bowls.some(b=>i>=b.first-3&&i<=b.last+3);
+  };
+  const extra=new Set();
+  for(let f=0;f<surface.length;f++){
+    const a=faces[3*f],b=faces[3*f+1],c=faces[3*f+2];
+    if(!innerId(a)&&!innerId(b)&&!innerId(c))continue;
+    for(const id of [a,b,c])if(id>=5*Course.road.N+32)extra.add(id);
+  }
+  for(const id of extra){
+    const k=3*id,hit=Course.projectRoad(v[k]*.001,v[k+2]*.001);
+    if(!hit)continue;
+    const section=Course.bowlAt(hit.s);
+    if(!section)continue;
+    const d=hit.d/hit.p.w,old=[-1,-.41,0,.41,1];
+    const j=old.findIndex((x,n)=>n<4&&d>=x&&d<old[n+1]);
+    if(j<0)continue;
+    const f=(d-old[j])/(old[j+1]-old[j]);
+    function vertex(row){
+      const p=Course.road.pts[row.i],dist=mix(row.xs[j],row.xs[j+1],f);
+      return [p.x+dist*Math.cos(p.yaw),p.h+mix(row.ys[j],row.ys[j+1],f),p.z-dist*Math.sin(p.yaw)];
+    }
+    const a=vertex(section.a),b=vertex(section.b);
+    for(let n=0;n<3;n++)v[k+n]=Math.round(mix(a[n],b[n],section.t)*1000);
+    if(section.slab&&j===1)panelUV.set(id,[f,section.phase/4]);
+  }
+  // Put the original triangles in their own draw group. No decal above
+  // the asphalt, which would clip at the fold or float on the exit.
+  for(let f=0;f<surface.length;f++){
+    if(panelUV.has(faces[3*f])&&panelUV.has(faces[3*f+1])&&panelUV.has(faces[3*f+2]))
+      panelFaces.add(f);
+  }
   const decks=Course.decks.map(([a,b,run])=>{
     const first=a-run,last=b+run,p=Course.road.at((a+b)*.5);
     return {first,last,x:p.x,z:p.z,radius:(last-first)*.5+29};
@@ -50,13 +104,97 @@ const Ground=(()=>{
     return base;
   }
   function onPath(p,d,up=0){const x=p.x+Math.cos(p.yaw)*d,z=p.z-Math.sin(p.yaw)*d;const h=heightAt(x,z);return [x,(Number.isFinite(h)?h:p.h+Course.crossHeight(p,d))+up,-z]}
+  function slabMaterial(){
+    const T=THREE,c=document.createElement('canvas'),w=c.width=512,h=c.height=2048;
+    const ctx=c.getContext('2d'),img=ctx.createImageData(w,h);
+    let seed=1654;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    // Four adjacent panels, transverse seals and two worn tyre paths.
+    for(let y=0;y<h;y++){
+      const streak=rand()*4-2,dy=Math.min(y%512,511-y%512);
+      for(let x=0;x<w;x++){
+        const dx=Math.min(x,w-1-x),grain=rand(),u=x/w;
+        const track=Math.exp(-65*(u-.23)**2)+.8*Math.exp(-59*(u-.77)**2);
+        const noise=Math.sin(.053*x+.012*y)+Math.sin(.093*x-.024*y)+Math.sin(x*.47);
+        const joint=dy<2+2*grain?60:dy<8?15:0;
+        const l=[138,122,134,145][y>>9]+grain*22-11+noise*2+streak
+          -track*(22+6*Math.sin(y*.006))-joint-(dx<3?48:dx<13?8:0)-(rand()<.012?24:0);
+        const i=(y*w+x)*4;
+        img.data[i]=l+5;img.data[i+1]=l;img.data[i+2]=l-10;img.data[i+3]=255;
+      }
+    }
+    ctx.putImageData(img,0,0);
+    ctx.strokeStyle='rgba(47,43,38,.42)';ctx.lineWidth=1.7;
+    for(let i=0;i<16;i++){
+      let x=rand()*w,y=512*Math.floor(rand()*5),step=y<h?1:-1;
+      ctx.beginPath();ctx.moveTo(x,y);
+      for(let j=0;j<22;j++){x+=rand()*12-6;y+=rand()*11*step;ctx.lineTo(x,y)}
+      ctx.stroke();
+    }
+    const map=new T.CanvasTexture(c);
+    map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+    return new T.MeshStandardMaterial({map,roughness:.87,envMapIntensity:.30,side:T.DoubleSide});
+  }
+  // Split only faces at the surveyed asphalt edge. Keep each interpolated
+  // point on the original TIN plane so collision heights and shadows agree.
+  // The bowls, pit entrance, and unreviewed sections keep their own topology.
+  function edgeCuts(){
+    const candidates=new Set(),cuts=new Map(),extra=[],cache=new Map();
+    const {road}=Course;
+    for(const p of road.pts){
+      if(p.alignment===undefined||p.s>=24671)continue;
+      const reach=Course.serviceApron(p.s)>0?21:12;
+      for(let x=Math.floor((p.x-reach)/scale);x<=Math.floor((p.x+reach)/scale);x++)
+      for(let z=Math.floor((p.z-reach)/scale);z<=Math.floor((p.z+reach)/scale);z++)
+       for(const f of buckets.get(key(x,z))||[])candidates.add(f);
+    }
+    function vertex(id){
+      if(cache.has(id))return cache.get(id);
+      const h=Course.projectRoad(v[id]*.001,v[id+2]*.001);
+      const active=h&&h.s<24671&&road.pts[Math.round(h.s/road.step)%road.N].alignment!==undefined;
+      // Use a few cm of overlap under the kerb. Leave other road surfaces
+      // alone when an apron or a branch crosses a road boundary.
+      const apron=h&&h.d<0?Course.serviceApron(h.s):0;
+      const point={id,active,apron,gap:h?h.gap-h.p.w-apron-.055:1000};
+      cache.set(id,point);return point;
+    }
+    for(const f of candidates){
+      if(surface[f]>1||panelFaces.has(f))continue;
+      const tri=[0,1,2].map(i=>vertex(3*faces[3*f+i]));
+      // Keep interior triangles when the extended boundary is far from the paint.
+      if(!tri.some(p=>p.active&&p.gap<3.4&&p.gap> -3.4-p.apron))continue;
+      if(tri.every(p=>p.gap<=0)){
+        if(!surface[f])cuts.set(f,[[1,...tri.map(p=>p.id)]]);
+        continue;
+      }
+      if(tri.every(p=>p.gap>=0)){
+        if(surface[f])cuts.set(f,[[0,...tri.map(p=>p.id)]]);
+        continue;
+      }
+      const parts=[[],[]];
+      for(let i=0;i<3;i++){
+        const a=tri[i],b=tri[(i+1)%3],inside=a.gap<0;
+        parts[+inside].push(a.id);
+        if(inside===(b.gap<0))continue;
+        const t=a.gap/(a.gap-b.gap),id=v.length+3*extra.length;
+        extra.push({a:a.id,b:b.id,t});
+        parts[0].push(id);parts[1].push(id);
+      }
+      const slices=[];
+      for(const [type,poly] of parts.entries())
+        for(let j=2;j<poly.length;j++)slices.push([type,poly[0],poly[j-1],poly[j]]);
+      cuts.set(f,slices);
+    }
+    return {cuts,extra};
+  }
   function draw(scene,terrainMap,asphaltMap,nearest){
     const T=THREE,groups=new Map(),[x0,z0,g,nx,nz]=COURSE_DATA.ground;
-    const mats=[SurfaceFilms.terrain(terrainMap),SurfaceFilms.pavement(1,asphaltMap),SurfaceFilms.pavement(2,asphaltMap)];
+    const mats=[SurfaceFilms.terrain(terrainMap),SurfaceFilms.pavement(1,asphaltMap),SurfaceFilms.pavement(2,asphaltMap),slabMaterial()];
 
     mats.forEach(m=>NaturalLight.contact(m));
     const roadOffsets=new Map();
-    const normals=new Float32Array(v.length);
+    const {cuts,extra:seams}=edgeCuts();
+    const normals=new Float32Array(v.length+seams.length*3);
     for(let f=0;f<surface.length;f++){
       const a=faces[f*3]*3,b=faces[f*3+1]*3,c=faces[f*3+2]*3;
       const ux=(v[b]-v[a])*.001,uy=(v[b+1]-v[a+1])*.001,uz=(v[a+2]-v[b+2])*.001;
@@ -65,12 +203,18 @@ const Ground=(()=>{
       for(const k of [a,b,c]){normals[k]+=nx;normals[k+1]+=ny;normals[k+2]+=nz;}
     }
     for(let i=0;i<v.length;i+=3){const length=Math.hypot(normals[i],normals[i+1],normals[i+2])||1;for(let j=0;j<3;j++)normals[i+j]/=length;}
-    for(let f=0;f<surface.length;f++){
-      const a=faces[f*3]*3,b=faces[f*3+1]*3,c=faces[f*3+2]*3;
+    const positions=new Float64Array(normals.length);positions.set(v);
+    for(const [i,{a,b,t}] of seams.entries())for(let j=0;j<3;j++){
+      const k=v.length+i*3+j;
+      positions[k]=mix(v[a+j],v[b+j],t);
+      normals[k]=mix(normals[a+j],normals[b+j],t);
+    }
+    function emit(type,a,b,c){
+      const v=positions;
       const cx=(v[a]+v[b]+v[c])/3000,cz=(v[a+2]+v[b+2]+v[c+2])/3000;
       const ix=Math.floor(cx/270),iz=Math.floor(cz/270),tileId=ix+'_'+iz;
       const xMin=ix*270-18,zMin=iz*270-18;
-      let type=surface[f];
+
 
       const tile=tileId;
       const key=type+'|'+tileId+'|'+tile;let group=groups.get(key);
@@ -92,16 +236,21 @@ const Ground=(()=>{
             const [s,d,cross,line,load]=roadOffsets.get(k);group.imprint.push(s,d);group.offset.push(cross);group.wear.push(line,load);
           }
           group.uv1.push((x-xMin)/306,(z-zMin)/306);
-          if(type===3)group.uv.push((x+1000)/1520,(z+1360)/1980);
+          if(type===3)group.uv.push(...panelUV.get(k/3));
           else if(type)group.uv.push(x/(type===1?3.5:6),z/(type===1?3.5:6));else group.uv.push((x-x0)/(g*(nx-1)),(z-z0)/(g*(nz-1)));
         }
         group.index.push(j);
       }
     }
+    for(let f=0;f<surface.length;f++){
+      const slices=cuts.get(f);
+      if(slices){for(const tri of slices)emit(...tri);}
+      else emit(panelFaces.has(f)?3:surface[f],faces[f*3]*3,faces[f*3+1]*3,faces[f*3+2]*3);
+    }
     for(const b of groups.values()){
       const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));
       geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));geo.setAttribute('uv1',new T.Float32BufferAttribute(b.uv1,2));geo.setIndex(b.index);if(b.offset.length){geo.setAttribute('roadMetres',new T.Float32BufferAttribute(b.imprint,2));geo.setAttribute('roadOffset',new T.Float32BufferAttribute(b.offset,1));geo.setAttribute('rubberLine',new T.Float32BufferAttribute(b.wear,2));}
-      const object=new T.Mesh(geo,mats[b.type]);object.receiveShadow=true;object.userData.pavement=b.type===1||b.type===2;scene.add(object);
+      const object=new T.Mesh(geo,mats[b.type]);object.receiveShadow=true;object.userData.pavement=b.type!==0;scene.add(object);
 
     }
   }
@@ -132,5 +281,5 @@ const Ground=(()=>{
     }
     return {levels,height,curved};
   }
-  return {heightAt,terrainHeight,onPath,draw,railProfile};
+  return {panelCount:panelFaces.size/2-[...extra].filter(i=>panelUV.has(i)).length,heightAt,terrainHeight,onPath,draw,railProfile};
 })();

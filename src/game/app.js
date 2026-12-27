@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),fmt=t=>{if(!t||!Number.isFinite(t))return '—';const ms=Math.round(t*1000);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
 const signed=d=>(d<0?'−':'+')+Math.abs(d).toFixed(3);
-const PREF='ringko.',VERSION='0.49',RULE='p49';
+const PREF='ringko.',VERSION='0.52',RULE='p52';
 // Settings keep their old storage prefix as a fallback, so nothing is lost by the rename.
 function getPref(k,def){try{const v=localStorage.getItem(PREF+k);if(v!==null)return JSON.parse(v)??def}catch{}try{const v=localStorage.getItem('eifel24.2.'+k);return v===null?def:(JSON.parse(v)??def)}catch{return def}}
 function save(k,v){try{localStorage.setItem(PREF+k,JSON.stringify(v))}catch{}}

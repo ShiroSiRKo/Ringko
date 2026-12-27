@@ -2,6 +2,22 @@
 
 [首页 / Home](README.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest) · [全部版本 / All releases](https://github.com/ShiroSiRKo/Ringko/releases)
 
+## v0.52
+
+- 连通 Schumacher S 左侧路肩。调整 Hohenrain 制动区左侧护栏、通道和碰撞，恢复右侧红白路肩与网格铺装。
+- 增加 22 处马修值守点、8 座岗亭和 16 段微小起伏，补充路面泥砂、橡胶碎屑与车迷喷字。旧存档保留，新圈速单独记录。
+- Restored the continuous left kerb at Schumacher S and the right kerb and pavers at Hohenrain. Revised the left guardrail and service access. Added 22 marshal locations, eight new shelters and 16 short patches of uneven pavement, plus dirt and worn paint. Lap records are separate for this version.
+
+## v0.51
+
+- 修订 GP 连弯、Schwedenkreuz、Wippermann、Galgenkopf 和末段的路宽、路肩及护栏。调整 Döttinger Höhe 广告架和跨线设施。
+- Revised road edges, kerbs, barriers and overhead landmarks on the GP loop and Nordschleife.
+
+## v0.50
+
+- 更新大小 Karussell 的横坡与板缝、看台、维修楼、树木和日间光照。
+- Revised banking and expansion joints at both carousels, grandstands, pit buildings, woodland and daylight.
+
 ## v0.49
 
 - **驾驶与反馈**　调整转向建立和回中、草地起步与后轮打滑。支持手柄震动，改善碰撞、刮底声和追尾视角的跟随。

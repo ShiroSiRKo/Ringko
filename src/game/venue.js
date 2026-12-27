@@ -17,6 +17,8 @@ function buildGrandPrix(scene,quad,item){
   'FALKEN':['#164354','#eff3ee','#13a9ac'],
   'Goodyear':['#174c8d','#edc236','#edc236'],
   'BILSTEIN':['#1c5386','#f2de53','#f2de53'],
+  'GOODYEAR':['#154076','#f2ce42','#154076'],
+  'YOKOHAMA':['#191d20','#eceee8','#bb3035'],
   'Michael-Schumacher-S':['#a93028','#f0eeea','#a93028'],
   'HYUNDAI N':['#243443','#efefea','#c93641'],
   'HAZET':['#214568','#eff0ea','#a6cee8'],
@@ -66,16 +68,85 @@ function buildGrandPrix(scene,quad,item){
  for(const [s,side,brand,high] of [
    [285,-1,'RAVENOL',true],[451,-1,'DEKRA',false],[480,1,'HYUNDAI N',true],
    [625,-1,'ADAC RAVENOL 24h',false],[995,1,'FALKEN',false],[1085,-1,'HYUNDAI N',true],
-   [1480,1,'Goodyear',true],[1570,1,'DEKRA',false],[1985,-1,'Michael-Schumacher-S',true],
+   [1480,1,'Goodyear',true],[1570,1,'DEKRA',false],[2104,1,'GOODYEAR',true],
    [2300,-1,'BILSTEIN',true],[2735,-1,'RAVENOL',false],[3110,1,'FALKEN',true],
    [3655,1,'ADAC RAVENOL 24h',false],[3750,-1,'RAVENOL',true]
  ])fixture(s,side,high?7.4:4.6,high?1.65:.93,brand,high);
 
+ // The Schumacher-S hoarding is low on the outside of the opening left.
+ fixture(2135,1,19.6,2.72,'Michael-Schumacher-S',false,.78,2.02);
+ fixture(23771,1,4.2,1.15,'YOKOHAMA',false,.37,1.47);
  // The two AMG boards sit on the outer side of the Karussell, above the rail.
  for(const station of [16094,16105])fixture(station,1,7.2,1.70,'AMG',false,1.00,1.90);
 
+ // #911, 02:52. The sign is cantilevered from the left. Its tip is
+ // above the shoulder. Only the support pole needs ground clearance.
+ {
+  const p=road.at(7157),d=Course.outsideFixture(7157,-1,.4,p.yaw,1.04);
+  const base=loc(p,d)[1],y=Math.max(p.h+5.75,base+5.55);
+  const point=(x,h,z=0)=>[p.x+(d+x)*p.tz-z*p.tx,h,-p.z+(d+x)*p.tx+z*p.tz];
+  beam('venueFrame',point(0,base-.2),point(0,y+1.7),.145,steel);
+  beam('venueFrame',point(-.2,y+.69),point(5.65,y+.69),.125,frame);
+  beam('venueFrame',point(0,y+1.62),point(4.89,y+.69),.041,steel);
+  beam('venueFrame',point(0,y-1.6),point(-2,base),.056,steel);
+  item('venueFrame',cube,screenFrame,point(2.9,y),[5.54,1.28,.16],p.yaw);
+  board('RAVENOL',point(2.9,y,.092),p.yaw,5.49,1.24);
+ }
+ // Track post and green screen on the right-hand fence. Each panel follows
+ // the terrain on the far side of the Armco even where the grade changes.
+ {
+  const p=road.at(7185),d=Course.outsideFixture(7185,-1,5.4,p.yaw,3.6),base=loc(p,d);
+  const local=(x,y,z)=>[base[0]+x*p.tz-z*p.tx,base[1]+y,base[2]+x*p.tx+z*p.tz];
+  item('venueHut',cube,0x526464,local(0,.68,0),[3.1,1.55,4.45],p.yaw);
+  item('venueHut',cube,0x344449,local(0,2,0),[3.06,1.08,4.39],p.yaw);
+  item('venueHut',cube,0x303c3e,local(0,2.68,0),[4.2,.22,5.66],p.yaw);
+  for(const z of [-2.23,0,2.23])for(const x of [-1.56,1.56])
+   beam('venueFrame',local(x,-.5,z),local(x,2.67,z),.093,frame);
+  function edge(s){
+   const row=road.at(s),q=loc(row,Course.limits(row,s,false,1)+1.13);
+   return [q[0],Math.max(row.h-.30,q[1]-.35),q[2]];
+  }
+  for(let s=7105;s<7240;s+=5){
+   const a=edge(s),b=edge(s+5),mid=a.map((v,i)=>(v+b[i])*.5),dx=b[0]-a[0],dz=b[2]-a[2];
+   const length=Math.hypot(dx,dz),rise=Math.atan2(b[1]-a[1],length);
+   item('venueScreen',cube,s%10?0x49695d:0x486559,[mid[0],mid[1]+1.53,mid[2]],
+    [Math.hypot(length,b[1]-a[1])+.11,3.06,.082],Math.atan2(dz,dx),rise);
+   beam('venueFrame',a,[a[0],a[1]+3.25,a[2]],.07,steel);
+  }
+ }
+ // A post includes a lookout facing approaching cars. Place feet individually
+ // on the terrain, never on the apron, and leave the recovery mouth clear.
+ const extinguisher=new T.CylinderGeometry(.09,.099,.51,9);
+ for(const [s,side,booth,crew] of Course.marshalSites){
+   const p=road.at(s),d=Course.outsideFixture(s,side,1.9,p.yaw,3.45),base=loc(p,d);
+   const local=(x,y,z)=>[base[0]+x*p.tz-z*p.tx,base[1]+y,base[2]+x*p.tx+z*p.tz];
+   const panel=(x,y,z,w,h,l,c)=>item('venueHut',cube,c,local(x,y,z),[w,h,l],p.yaw);
+   if(booth){
+     const paint=booth===1?0x41665e:0x687978;
+     panel(0,.10,0,1.95,.3,2.75,steel);
+     panel(0,.70,0,1.87,.91,2.66,paint);
+     panel(0,1.16,0,1.94,.093,2.71,frame);
+     panel(side*.869,1.74,0,.114,1.14,2.64,0x233136);
+     panel(0,1.74,-1.267,1.79,1.14,.11,0x30434a);
+     if(booth===2)panel(0,1.74,0,1.81,1.12,2.58,0x263b41);
+     for(const z of [-1.294,1.294])for(const x of [-.91,.91])
+       panel(x,.67,z,.086,3.35,.086,frame);
+     panel(-side*.924,1.73,0,.067,1.13,.069,frame);
+     panel(0,2.32,0,2.35,.155,3.15,paint);
+     panel(0,2.412,0,2.38,.042,3.19,0xaeb6ab);
+     panel(-side*.944,.94,0,.019,.098,2.56,0xdeddd3);
+   }
+   for(let j=0;j<crew;j++){
+     const st=s+(j?-.88:.36),a=road.at(st),x=side*(Course.limits(a,st,false,side)+(j?1.68:1.07));
+     const foot=loc(a,x,-.022),id=(s+j)&1;
+     item('fanMarshal'+id,TracksideProps.marshals[id],0xffffff,foot,[1,j?.967:1,1],a.yaw+side*(j?1.13:.54));
+   }
+   const q=road.at(s+1.42),tank=loc(q,side*(Course.limits(q,s+1.42,false,side)+1.14),.265);
+   item('marshalBottle',extinguisher,0xb02718,tank,[1,1,1]);
+   item('venueHut',cube,0x253031,[tank[0],tank[1]+.30,tank[2]],[.076,.097,.162],q.yaw);
+ }
  // Static recovery crane and broadcast platform, placed on service hardstands.
- for(const [s,side,extend,colour] of [[513,1,11,0xcfa343],[1590,-1,9,0xd49837],[3587,1,12,0xdeb24e]]){
+ for(const [s,side,extend,colour] of [[513,1,11,0xcfa343],[1590,-1,9,0xd49837],[3587,1,12,0xdeb24e],[7934,-1,15,0xb85b38],[24627,-1,16,0x984e32]]){
   const p=road.at(s),d=Course.outsideFixture(s,side,8,p.yaw,12),base=loc(p,d);
   const nose=p.yaw+side*.58,sn=Math.sin(nose),cs=Math.cos(nose);
   const local=(x,y,z)=>[base[0]+x*cs+z*sn,base[1]+y,base[2]+x*sn-z*cs];
@@ -128,20 +199,51 @@ function buildGrandPrix(scene,quad,item){
   const video=new T.Mesh(new T.PlaneGeometry(w,h),displayMat);
   video.position.set(center[0]-.373*Math.sin(yaw),center[1],center[2]+.373*Math.cos(yaw));video.rotation.y=-yaw;scene.add(video);
  }
- // Starting signals hang below the surveyed BMW pedestrian bridge.
- const s=25188,p=road.at(s),top=6.02;
+ // The grid signal is a cantilever on the pit divider. Orthophoto -1_-1
+ // intersects the road at s~21.5, well downstream of the timing bridge.
+ const p=road.at(21.5),mast=10.08,top=6.65;
  const at=(d,y,back=0)=>[p.x+p.tz*d-p.tx*back,p.h+y,-p.z+p.tx*d+p.tz*back];
- const lenses=[];
- for(const center of [-4.50,0,4.50]){
-  for(const t of [-.71,.71])beam('venueFrame',at(center+t,top-1.03,3.80),at(center+t,top-.05,2.82),.09,steel);
-  const w=1.90;item('venueFrame',cube,0x202426,at(center,top-1.02,3.80),[w,.62,.35],p.yaw);
-  for(let j=0;j<5;j++){
-   const cx=center+(j-2)*.329;
-   for(const y of [-1.13,-.91]){
-    const lamp=new T.Mesh(new T.CircleGeometry(.069,18),new T.MeshBasicMaterial({color:0x173b35,toneMapped:false}));
-    lamp.position.set(...at(cx,top+y,3.985));lamp.rotation.y=-p.yaw;scene.add(lamp);lenses.push(lamp);
+ const box=(d,y,z,w,h,t,c)=>item('venueFrame',cube,c,at(d,y,z),[w,h,t],p.yaw);
+ box(mast,4.40,0,.33,7.25,.46,steel);
+ box(mast,1.65,0,.43,1.29,.60,screenFrame);
+ for(const z of [-.27,.27]){
+   for(const y of [top-.27,top+.27])beam('venueFrame',at(-2.94,y,z),at(11.86,y,z),.093,steel);
+   for(let i=0;i<20;i++){
+     const a=-2.94+i*.74,b=a+.74;
+     beam('venueFrame',at(a,top+(i%2?.27:-.27),z),at(b,top+(i%2?-.27:.27),z),.062,steel);
+     if(i%2===0)beam('venueFrame',at(a,top-.27,z),at(a,top+.27,z),.065,steel);
    }
-  }
+ }
+ for(const d of [-2.92,1,4.6,8.2,11.8])beam('venueFrame',at(d,top+.27,-.3),at(d,top+.27,.3),.09,steel);
+ for(const d of [4.6,8.2])beam('venueFrame',at(mast,7.93,0),at(d,top+.27,0),.051,steel);
+ const caseMat=0x151b21;
+ box(0,top-.2,.39,2.50,1.62,.30,caseMat);
+ box(0,top+.61,.54,2.65,.074,.64,steel);
+ box(11.36,top-.26,.36,1.47,.85,.38,caseMat);
+ const lensGeometry=new T.CircleGeometry(.137,14);
+ const live=new T.MeshBasicMaterial({color:0x173b35,toneMapped:false});
+ const off=new T.MeshBasicMaterial({color:0x431e1a,toneMapped:false});
+ for(let j=0;j<5;j++){
+   const cx=(j-2)*.47;
+   for(let row=0;row<3;row++){
+     const y=top+.26-row*.46;
+     box(cx,y+.18,.65,.38,.04,.25,0x202328);
+     const lamp=new T.Mesh(lensGeometry,row===2?live:off);
+     lamp.position.set(...at(cx,y,.553));lamp.rotation.y=-p.yaw;scene.add(lamp);
+
+   }
+ }
+ // Starter's rostrum on the divider, between the two existing pit desks.
+ // Align the structure with the pit wall; leave both driving lanes clear.
+ box(10.29,2.38,0,1.32,.21,3.68,steel);
+ box(10.28,4.81,0,1.60,.20,4.15,caseMat);
+ for(const z of [-1.67,1.67]){
+   for(const d of [9.77,10.8])box(d,3.55,z,.063,2.34,.066,frame);
+   beam('venueFrame',at(10.03,1.14,z),at(10.83,2.36,z),.096,steel);
+ }
+ for(const d of [9.69,10.84]){
+   box(d,2.77,0,.07,.59,3.49,screenFrame);
+   box(d,3.42,0,.045,.06,3.5,frame);
  }
  // Barrier cage, timing desks and pit staff, anchored entirely to the
  // divider side of the working lane.
@@ -151,6 +253,7 @@ function buildGrandPrix(scene,quad,item){
   const lx=dx*width*.5,lz=dz*width*.5;
   quad('crowd',[x-lx,y,z-lz],[x+lx,y,z+lz],[x+lx,y+height,z+lz],[x-lx,y+height,z-lz],0xffffff,[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
  }
+ for(const back of [-.88,.86])person(...at(10.31,2.49,back),-p.tx,p.tz,back<0?43:73,.53,1.72);
  for(let i=Course.pitWallStart;i<Course.pitWallEnd;i++){
   const p=pit.pts[i],q=pit.pts[i+1],main=Course.pitRoad[i].s;
   if(main<25182&&main>300)continue;
@@ -203,6 +306,19 @@ function buildGrandPrix(scene,quad,item){
     item('fan'+model,TracksideProps.spectators[model],0xffffff,pt,[1,1+.025*j,1],yaw+1.57+.28*j);
    }
   }
+  // The spectators on the upper terrace follow the flat roof of building
+  // 702 rather than the sloping pit apron. Stop before the control tower.
+  if(i>=10&&i<=39){
+    const level=632.30-h,front=i<13?-.42:.70,half=w*.50;
+    for(const y of [.12,.62,1.12])beam('venueFrame',at(-half,level+y,front),at(half,level+y,front),.048,steel);
+    for(const t of [-half,0,half])beam('venueFrame',at(t,level,front),at(t,level+1.14,front),.068,steel);
+    for(let j=0;j<11;j++){
+      const id=17*i+23*j;
+      if(id%8<2||i%8===0&&j>4)continue;
+      const pos=at(-half+w*(j+.51)/11,level,front-.35-(id%3)*.29);
+      person(...pos,sn,-cs,id,.53,1.55+id%7*.048);
+    }
+  }
   const deck=7.21,depth=1.46,low=-.13,high=depth,half=w*.501;
   const row=(id,y,c)=>quad(id,at(-half,y,low),at(half,y,low),at(half,y,high),at(-half,y,high),c);
   row('bleachers',deck,0x929795);row('bleachers',deck-.22,0x7b8282);
@@ -218,7 +334,7 @@ function buildGrandPrix(scene,quad,item){
  function update(car){
   printScreen(car);
   const state=car.inPit?0:car.armed||(car.lap&&car.clock<4)?1:0;
-  if(state!==signal){for(const light of lenses)light.material.color.setHex(state?0x4bd096:0x21322e);signal=state;}
+  if(state!==signal){live.color.setHex(state?0x4bd096:0x21322e);signal=state;}
  }
  printScreen({armed:true});
  return {update};

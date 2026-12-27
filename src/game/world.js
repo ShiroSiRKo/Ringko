@@ -4,8 +4,8 @@ function createRenderer(canvas){
  return r;
 }
 function illumination(scene,showroom=false){
- const T=THREE;scene.add(new T.HemisphereLight(showroom?0xe4eeff:0xc2dcff,showroom?0x687482:0x666d62,showroom?1.12:.82));
- const sun=new T.DirectionalLight(showroom?0xffffff:0xffecd4,showroom?2.42:4.24);
+ const T=THREE;scene.add(new T.HemisphereLight(showroom?0xe4eeff:0xc2dcff,showroom?0x687482:0x666d62,showroom?1.12:.90));
+ const sun=new T.DirectionalLight(showroom?0xffffff:0xffecd4,showroom?2.42:4.04);
  sun.position.set(-220,390,190);scene.add(sun);
  if(!showroom){sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-78,right:78,top:78,bottom:-78,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.000125;sun.shadow.normalBias=.027;scene.add(sun.target);scene.userData.sun=sun;}
  if(showroom){const rim=new T.DirectionalLight(0xc3daff,2.25);rim.position.set(4,3,-3);scene.add(rim);}
@@ -121,7 +121,7 @@ function makePitFacade(){
  material.normalScale.set(.20,.20);return material;
 }
 async function makeWorld(progress){
- const T=THREE,s=new T.Scene();illumination(s);s.fog=new T.Fog(0xadc4d9,12,1190);drawEifelHills(s);
+ const T=THREE,s=new T.Scene();illumination(s);s.fog=new T.Fog(0xb3c5d7,9,1460);drawEifelHills(s);
  const bytes=Uint8Array.from(atob(SKY_HDR),ch=>ch.charCodeAt(0));
  const data=new RaceHDR().setDataType(T.HalfFloatType).parse(bytes.buffer);
  const daylight=new T.DataTexture(data.data,data.width,data.height,T.RGBAFormat,T.HalfFloatType);
@@ -146,12 +146,12 @@ async function makeWorld(progress){
     float sunFacing=max(0.,dot(d,sunDir));
     float blue=smoothstep(.018,.25,skySample.b-skySample.r);
     float gap=clamp(blue*.90+smoothstep(.04,.58,altitude)*.32,0.,1.);
-    vec3 blueSky=mix(vec3(.29,.54,.91),vec3(.046,.21,.56),smoothstep(.03,.61,altitude));
+    vec3 blueSky=mix(vec3(.36,.575,.88),vec3(.072,.246,.57),smoothstep(.03,.61,altitude));
     vec3 cloud=pow(max(skySample,vec3(.001)),vec3(1.46))*vec3(1.94,1.91,1.87);
     vec3 lightSky=mix(cloud,blueSky,gap*.94);
-    vec3 horizon=vec3(.56,.70,.84);
+    vec3 horizon=vec3(.55,.64,.72);
     vec3 radiance=mix(horizon,lightSky,smoothstep(.006,.22,altitude));
-    radiance+=vec3(.28,.21,.12)*pow(sunFacing,5.);
+    radiance+=vec3(.22,.18,.125)*pow(sunFacing,5.);
     radiance+=vec3(1.36,.93,.48)*pow(sunFacing,110.);
     // Apply one shoulder to luminance so that bright clouds keep their hue.
     radiance*=.84*skyGain;
@@ -348,7 +348,7 @@ async function makeWorld(progress){
      }else make('paint',(p.w-.19)*side,(p.w-.055)*side,(q.w-.19)*side,(q.w-.055)*side,.019,.019,0xdcdad3);
     }
     if(!isPit){
-     const max=Course.limits(p,p.s,false,side)*side,MAX=Course.limits(q,q.s,false,side)*side;
+     const max=Course.limits(p,p.s,false,side)*side,MAX=Course.railEnd(q,side)*side;
      const stations=[dale,dale+path.step*.5,dale+path.step];
      if(stations.some(dist=>Course.edgeLayers(road.at(dist),dist,side).bands.length)){
        const count=Math.ceil(path.step/.32);
@@ -375,7 +375,8 @@ async function makeWorld(progress){
            const {kind,raised,points}=current,old=before.points;
            const colour=kind==='kerb'?Course.curbColour((dist+before.dist)*.5,side):kind==='sausage'?0xd7a62a:0xffffff;
            for(let j=0;j<points.length-1;j++){
-             const uv=raised?null:[[before.dist,side*before.start],[before.dist,side*before.end],
+             const uv=raised?[[before.dist,j/(points.length-1)],[before.dist,(j+1)/(points.length-1)],
+               [dist,(j+1)/(points.length-1)],[dist,j/(points.length-1)]]:[[before.dist,side*before.start],[before.dist,side*before.end],
                [dist,side*current.end],[dist,side*current.start]];
              // Cast and painted widths come from the same bands used by the tyre.
              quad(materials[kind]||'kerb',old[j],old[j+1],points[j+1],points[j],colour,uv);
@@ -426,7 +427,14 @@ async function makeWorld(progress){
        }
       }
       else{
-       steelRail(railFrame(p,q,max+side*back,MAX+side*back,vertical),side,beams,profile.curved(i),painted?colour:undefined);
+       const end=Course.endOfArmco(q,side);
+       const orange=end||side<0&&dale>=Course.serviceEnd-9&&dale<Course.serviceEnd;
+       steelRail(railFrame(p,q,max+side*back,MAX+side*back,vertical),side,beams,profile.curved(i),orange?0xe95c1f:painted?colour:undefined);
+       if(end){
+        const top=frame(1,-.13,.65);
+        item('endPlate',cube,0xe4571d,top,[.33,1.04,.1],q.yaw);
+        railPost((f,d,h)=>frame(1,d,h),-.17,1.23,q.yaw,0x747578,.13,.14);
+       }
        if(tyres){
         const u=along/1.2,v=u+path.step/1.2;
         quad('tyres',frame(0,a,-.03),frame(1,a,-.03),frame(1,a,.83),frame(0,a,.83),
@@ -459,24 +467,14 @@ async function makeWorld(progress){
      }
     }
    }
-   if(!isPit&&(dale>=16031&&dale<16187||dale>=21009&&dale<21072)){
-    const count=Math.ceil(path.step/1.22);
-    for(let k=0;k<count;k++){
-     const a=road.at(dale+k*path.step/count),b=road.at(dale+(k+1)*path.step/count);
-     const start=dale<17000?16030:21008,end=dale<17000?16189:21074;
-     const inner=node=>-.10-.81*smooth(clamp(Math.min(node.station-start,end-node.station)/9,0,1));
-     const coords=[locate(a,-a.w*.13,.015),locate(a,a.w*inner(a),.015),
-      locate(b,b.w*inner(b),.015),locate(b,-b.w*.13,.015)];
-     quad('bankConcrete',...coords,0xffffff,coords.map(pt=>[pt[0],-pt[2]]));
-     if(k===0&&i%2===0)
-      quad('bankJoint',locate(a,-a.w*.136,.020),locate(a,a.w*inner(a)+.02,.020),
-       locate(road.at(dale+.026),a.w*inner(a)+.02,.020),locate(road.at(dale+.026),-a.w*.136,.020),0x77736b);
-    }
-   }
+
   }
  }
  await progress(2);
- for(const [covered,raw] of STAND_BAYS){
+ const stadium=grandstandDetail(s,quad,item,cube);
+ for(const [standId,[covered,raw]] of STAND_BAYS.entries()){
+  if(standId===2)continue; // replaced by the radial Mercedes grandstand
+  const main=standId===0;
   const bays=raw.map(([fx,fz,bx,bz])=>({fx,fz,bx,bz,base:0}));
   const mids=raw.map(([fx,fz,bx,bz])=>Math.hypot(bx-fx,bz-fz)).sort((x,y)=>x-y);
   const rows=clamp(Math.round(mids[Math.floor(mids.length/2)]/.85),4,38),rise=rows*.41;
@@ -519,7 +517,8 @@ async function makeWorld(progress){
    quad('bleachers',foot(a,1),foot(b,1),section(b,1,0),section(a,1,0),0x838885);
    quad('fascia',foot(a,0),foot(b,0),section(b,0,.78),section(a,0,.78),0x5d686d);
    if(covered){
-    const roof=(bay,t,drop=0)=>{const point=section(bay,t,0);point[1]=section(bay,1,3.2)[1]-.75*t-drop;return point;};
+    const roof=(bay,t,drop=0)=>{const point=section(bay,t,0);point[1]=section(bay,1,main?5.7:3.2)[1]-(main?1.9:.75)*t-drop;return point;};
+    if(main)stadium.mainBay(j,a,b,roof,section);
     quad('standRoof',roof(a,-.08),roof(b,-.08),roof(b,1.04),roof(a,1.04),0xa6b0b1);
     quad('standRoof',roof(a,-.08,.34),roof(b,-.08,.34),roof(b,1.04,.34),roof(a,1.04,.34),0x596267);
     const lip=roof(a,-.08),end=roof(b,-.08);
@@ -552,7 +551,7 @@ async function makeWorld(progress){
      const z=end[2]-front[2],x=end[0]-front[0],span=Math.hypot(x,z);
      item('standAccess',cube,0x839197,[(front[0]+end[0])/2,(front[1]+end[1])/2+.94,(front[2]+end[2])/2],[.052,.054,span],Math.atan2(-x,z));
     }
-    if(j%4===1){for(const t of [.14,.95]){
+    if(!main&&j%4===1){for(const t of [.14,.95]){
      const base=section(a,t,0),cap=roof(a,t),h=Math.max(.1,cap[1]-base[1]);
      item('standColumns',cube,0x7e8789,[base[0],base[1]+h*.5,base[2]],[.20,h,.20]);
     }
@@ -613,6 +612,15 @@ async function makeWorld(progress){
   const p=road.at(Course.finish+row*.46),q=road.at(Course.finish+(row+1)*.46),l=-lineWidth+2*lineWidth*c/checks,r=-lineWidth+2*lineWidth*(c+1)/checks;
   quad('paint',locate(p,l,.013),locate(p,r,.013),locate(q,r,.013),locate(q,l,.013),(c+row)%2?0x303033:0xdaddd6);
  }
+ // Back leg of the reverse access, behind the orange end plate.
+ for(let i=1;i<Course.accessRail.length;i++){
+  const a=Course.accessRail[i-1],b=Course.accessRail[i];
+  const y=locate(a.p,a.d)[1],z=i===Course.accessRail.length-1
+    ?railProfiles.get(road)[0].levels[Math.round(Course.serviceEnd/road.step)]:locate(b.p,b.d)[1];
+  const frame=railFrame(a.p,b.p,a.d,b.d,f=>mix(y,z,f));
+  steelRail(frame,-1,3,true);
+  for(let j=0;j<3;j++)railPost((f,d,h)=>frame(j/3,d,h),-.15,1.18,a.p.yaw,0x656b70,.11,.12);
+ }
  for(const c of Course.chords){
   // Straight barrier across a corner whose surveyed offset folded back on itself.
   const dx=c.b[0]-c.a[0],dz=c.b[1]-c.a[1],len=Math.hypot(dx,dz),nx=dz/len,nz=-dx/len,steps=Math.ceil(len/4);
@@ -645,8 +653,21 @@ async function makeWorld(progress){
  buildCrossings(s);
  const vegetation=roadsidePlants(s);
  SurfaceFilms.correctVerges(Course);
- Ground.draw(s,terrainMap,roadTexture(),nearest);
+ const pavementTexture=roadTexture();
+ Ground.draw(s,terrainMap,pavementTexture,nearest);
  const markings=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,envMapIntensity:.39,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ // Weather the painted edge and grid boxes in world space. Reuse the
+ // existing aggregate map, so a vehicle crossing a line sees no moving grain.
+ markings.onBeforeCompile=sh=>{
+   sh.uniforms.paintAggregate={value:pavementTexture};
+   sh.vertexShader='varying vec2 paintWorld;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npaintWorld=position.xz;');
+   sh.fragmentShader='uniform sampler2D paintAggregate; varying vec2 paintWorld;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     float wear=texture2D(paintAggregate,paintWorld*.54).g;
+     float fading=texture2D(paintAggregate,paintWorld*.087).g;
+     float age=clamp((wear-.027)*3.2+(fading-.04)*1.4,-.10,.22);
+     diffuseColor.rgb*=1.-(.11+age)*smoothstep(.29,.66,diffuseColor.g);
+   `);
+ };
  NaturalLight.contact(markings);
  const apronGreen=SurfaceFilms.runoff(1),apronGrid=SurfaceFilms.runoff(2),apronConcrete=SurfaceFilms.runoff(3);
  const railPaint=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.29,envMapIntensity:.48,side:T.DoubleSide});
@@ -698,15 +719,24 @@ async function makeWorld(progress){
  const paMat=new T.MeshLambertMaterial({flatShading:true,side:T.DoubleSide});
  const kerbPaint=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,envMapIntensity:.34,side:T.DoubleSide});
  kerbPaint.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 blockPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nblockPos=position;');
-  shader.fragmentShader='varying vec3 blockPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.vertexShader='varying vec3 blockPos;varying vec2 kerbMetres;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nblockPos=position;kerbMetres=uv;');
+  shader.fragmentShader='varying vec3 blockPos;varying vec2 kerbMetres;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 q=blockPos.xz*34.;float tex=fract(sin(dot(floor(q),vec2(89.43,17.23)))*19314.47);
    float alias=1.-smoothstep(.35,1.6,max(fwidth(q.x),fwidth(q.y)));
-   float scuff=.07+.08*sin(dot(blockPos.xz,vec2(1.35,-1.12)));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.15,.14),scuff+.26*alias*smoothstep(.66,.99,tex))*(.74+.08*sin(dot(blockPos.xz,vec2(.81,.65))));`);
+   float u=kerbMetres.x,v=kerbMetres.y;
+   float track52=.47+.25*sin(u*.36)+.12*sin(u*.82);
+   float rub52=(1.-smoothstep(.065,.26,abs(v-track52)))*smoothstep(-.28,.85,sin(.61*u+v*.54));
+   float edge52=smoothstep(.44,1.,v+.10*sin(u*2.8))*smoothstep(-.95,.48,sin(u*.19)+.53*cos(u*1.3));
+   float scuff=.085+.068*sin(dot(blockPos.xz,vec2(1.35,-1.12)));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.15,.14),scuff+.26*alias*smoothstep(.66,.99,tex))*(.74+.08*sin(dot(blockPos.xz,vec2(.81,.65))));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.192,.126,.067),edge52*(.49+.35*(tex-.5)*alias));
+   diffuseColor.rgb*=1.-.34*rub52;
+   float nick52=1.-smoothstep(.002,.013+fwidth(u),abs(fract(u*.5+.5)-.5));
+   diffuseColor.rgb*=1.-.31*nick52*(1.-smoothstep(.035,.24,fwidth(u)));`);
  };
  [kerbPaint,apronConcrete,apronGreen,apronGrid].forEach(m=>NaturalLight.contact(m));
- const cards=SPRUCE_PHOTOS.map(([uri])=>{const tx=new T.TextureLoader().load(uri);tx.colorSpace=T.SRGBColorSpace;
+ // Keep seven batches. Replace three near-identical fir slots with broadleaf crowns.
+ const cards=SPRUCE_PHOTOS.map(([uri],i)=>{const tx=i<3?new T.CanvasTexture(deciduousCard(i)):new T.TextureLoader().load(uri);tx.colorSpace=T.SRGBColorSpace;
   const m=new T.MeshLambertMaterial({map:tx,alphaTest:.32,alphaToCoverage:true,side:T.DoubleSide,color:0xdde8dc});
   // Every card carries an upward normal so it is lit like the canopy around it.
   // DoubleSide would flip that normal on the back face, so it is put back here.
@@ -727,6 +757,14 @@ async function makeWorld(progress){
  const upright=g=>{const n=g.attributes.normal;for(let i=0;i<n.count;i++)n.setXYZ(i,0,1,0);return g;};
  const bark=new T.CylinderGeometry(.21,.5,1,6,1,true);
  const treePlane=upright(new T.PlaneGeometry(1,1)),farPlane=upright(new T.PlaneGeometry(1,1));
+ // Curved boughs keep the silhouettes from turning into a vertical
+ // knife-edge in side views. Only the nearby deciduous instances need this.
+ const bough=upright(new T.PlaneGeometry(1,1,4,4)),xyz=bough.attributes.position;
+ for(let i=0;i<xyz.count;i++){
+   const x=xyz.getX(i),y=xyz.getY(i);
+   xyz.setZ(i,(.14*Math.sin(9*x+4*y)+.088*Math.cos(7*y-3*x))*smoothstepTrunk(y));
+ }
+ function smoothstepTrunk(y){return smooth(clamp((y+.36)*3,0,1))}
  const plantTree=(type,geo,xx,zz,hh,low)=>{
    const x=xx,z=zz,height=hh,h=Ground.heightAt(x,z);
    if(!Number.isFinite(h))return;
@@ -741,15 +779,33 @@ async function makeWorld(progress){
        item('pineStem',bark,Math.sin(x*23.5+z)>0?0x53493e:0x423932,[x,h+stem*.5-.15,-z],[girth,stem,girth],.97*x);
      }
    }
-   const variant=Math.floor(rnd()*cards.length),rot=rnd()*Math.PI;
-   const width=height*SPRUCE_PHOTOS[variant][1],shade=low+rnd()*(1-low),tint=new T.Color(shade*(.83+.22*Math.sin(x)),shade,shade*(1.03+.24*Math.cos(z)));
-   if(geo===treePlane)for(const turn of [0,Math.PI/3,2*Math.PI/3])item(type+variant,geo,tint,[x,h+height*.5-.065,-z],[width,height,1],rot+turn);
+   const choice=rnd(),rot=rnd()*Math.PI;
+   const band=pt?.s||0;
+   const leafy=(band>15930&&band<16280||band>20930&&band<21120);
+   const share=leafy?.66:clamp(.33+.17*Math.sin(x*.035+z*.018)+.18*Math.cos(z*.031-x*.009),.12,.79);
+   const variant=choice<share?Math.floor(choice/share*3):3+Math.floor((choice-share)/(1-share)*4);
+   const width=height*(variant<3?[.76,.83,.72][variant]:SPRUCE_PHOTOS[variant][1]),shade=low+rnd()*(1-low),tint=new T.Color(shade*(.83+.22*Math.sin(x)),shade,shade*(1.03+.24*Math.cos(z)));
+   if(geo===treePlane)for(const turn of [0,Math.PI/3,2*Math.PI/3]){
+       const scale=variant<3?1+.065*Math.sin(turn*5+x):1;
+       const broad=variant<3;
+       item(type+variant,broad?bough:geo,tint,[x,h+height*scale*.5-.065,-z],[width,height*scale,broad?width:1],rot+turn);
+     }
    else item(type+variant,geo,tint,[x,h+height*.5-.065,-z],[width,height,1],0);
  };
  for(const [xx,zz,hh] of SURVEY_TREES)plantTree('forest',treePlane,xx*.1,zz*.1,hh*.1,.86);
  const fillTrees=b64int16(FILL_TREES),farTrees=b64int16(FAR_TREES);
  for(let i=0;i<fillTrees.length;i+=3)plantTree('forest',treePlane,fillTrees[i]*.25,fillTrees[i+1]*.25,fillTrees[i+2]*.25,.74);
  for(let i=0;i<farTrees.length;i+=3)plantTree('forestFar',farPlane,farTrees[i]*.25,farTrees[i+1]*.25,farTrees[i+2]*.25,.70);
+ // Continuous outer tree wall seen from the banking. Plant only in the
+ // narrow forest strip behind the rail, keeping openings for the boards.
+ const savedForestSeed=seed;
+ for(const [lo,hi] of [[16067,16198],[20955,21035]]){
+   for(let s0=lo;s0<hi;s0+=6.4){
+     const p=road.at(s0),d=Course.limits(p,s0,false,1)+11+2.6*Math.cos(s0);
+     plantTree('forest',treePlane,p.x+p.tz*d,p.z-p.tx*d,14+3*Math.sin(s0*.83),.77);
+   }
+ }
+ seed=savedForestSeed;
  // Older crowd and camper coordinates predate the surveyed barriers.
  function insideRunoff(x,z,clearance){
    const [distance,point]=nearest(x,z,1,true);
@@ -874,7 +930,9 @@ async function makeWorld(progress){
  };
  const city=new Map(),pitOrigin=pit.at(Course.pitLead+(pit.L-Course.pitLead)*.45),garageFace=makePitFacade(),plain=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  for(const [index,face] of CITY_SURFACES.entries()){
-   if(STAND_SHELLS.has(index))continue;
+   // LoD2 face 1458 is the Mercedes canopy. Its vertical projections
+   // would enclose the open tiers and obscure the spectators.
+   if(STAND_SHELLS.has(index)||(index>=1437&&index<=1542))continue;
    const [roof,vertices,indices]=face;
    const cx=vertices.reduce((sum,v)=>sum+v[0],0)/vertices.length/100,cz=vertices.reduce((sum,v)=>sum+v[2],0)/vertices.length/100;
    let near=null,gap=Infinity;
@@ -922,15 +980,18 @@ async function makeWorld(progress){
   marker.rotation.y=-p.yaw;
   item('signPosts',cube,0x737e7a,locate(p,d,height/2),[.12,height,.14],p.yaw);
  }
- // These distance boards sit clear of the surveyed steel face.
- for(const [st,side,dist] of [[2384,1,50]]){
-  const p=road.at(st),d=Course.outsideFixture(st,side,1.55,p.yaw,.39);
-  const c=locate(p,d,1.47),rx=Math.cos(p.yaw),rz=Math.sin(p.yaw),hw=.78,hh=.40;
+ // Trackside foam markers stand beyond the last paved band. Use the local
+ // terrain height rather than a road-level offset on the bank.
+ for(const [st,side,dist] of Course.markers){
+  const p=road.at(st),edge=p.w+Course.edgeLayers(p,st,side).outer;
+  const hw=.53,hh=.26,d=side*(edge+hw+.70);
+  if(Math.abs(d)+hw>Course.limits(p,st,false,side)-.25)continue;
+  const c=Ground.onPath(p,d,hh+.04),rx=Math.cos(p.yaw),rz=Math.sin(p.yaw);
   const a=[c[0]-rx*hw,c[1]-hh,c[2]-rz*hw],b=[c[0]+rx*hw,c[1]-hh,c[2]+rz*hw];
   const [u0,v0,u1,v1]=TracksideProps.boardUV(dist);
   quad('boards',a,b,[b[0],b[1]+hh*2,b[2]],[a[0],a[1]+hh*2,a[2]],0xffffff,
    [[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
-  item('signPosts',cube,0x737e7a,locate(p,d,.76),[.11,1.52,.13],p.yaw);
+  item('foamBlock',cube,0xd8d6c9,[c[0]+.15*p.tx,c[1],c[2]-.15*p.tz],[hw*2,hh*2,.28],p.yaw);
  }
  sign(24648,'PIT  →',2.85,.77,1,2.5,1.7,true);
  const apex=road.at(393.5),bollardOffset=apex.w+Course.curbWidth(apex,1)+.21;
@@ -970,7 +1031,7 @@ async function makeWorld(progress){
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3));geo.setAttribute('color',new T.Float32BufferAttribute(b.c,3));if(b.uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));geo.computeVertexNormals();
    if(id.startsWith('rail|'))geo.setAttribute('fold',geo.getAttribute('color'));
    if(id.startsWith('wireFence'))geo.setAttribute('fenceUV',geo.getAttribute('uv'));
-   const part=new T.Mesh(geo,id.startsWith('pitLED')?services.lamp:id.startsWith('boxBrands')?services.fascia:id.startsWith('bayDoor')?bayDoor:id.startsWith('bayGlass')?bayGlass:id.startsWith('bayPlate')?bayPlate:id.startsWith('wireFence')?fenceWire:id.startsWith('pitWall')?barrierConcrete:id.startsWith('bridge')?bridgeConcrete:id.startsWith('seats')||id.startsWith('bleachers')||id.startsWith('standRoof')||id.startsWith('fascia')?standMat:id.startsWith('crowd')?CrowdAtlas.peopleMat:id.startsWith('flags')?CrowdAtlas.flagMat:id.startsWith('apronGreen')?apronGreen:id.startsWith('apronGrid')?apronGrid:id.startsWith('apronConcrete')||id.startsWith('bankConcrete')?apronConcrete:id.startsWith('apexWall')?apexPaint:id.startsWith('railPaint')||id.startsWith('wallPaint')?railPaint:id.startsWith('rail')?railSteel:id.startsWith('gantry')?gantrySteel:id.startsWith('kerb')?kerbPaint:id.startsWith('boards')?boardMat:id.startsWith('tyres')?tyreMat:markings);part.name=id;part.receiveShadow=true;part.castShadow=/^(rail|pitWall|standRoof|fascia|bleachers|bridge|gantry|awning)/.test(id);s.add(part);
+   const part=new T.Mesh(geo,id.startsWith('pitLED')?services.lamp:id.startsWith('boxBrands')?services.fascia:id.startsWith('bayDoor')?bayDoor:id.startsWith('bayGlass')?bayGlass:id.startsWith('bayPlate')?bayPlate:id.startsWith('wireFence')?fenceWire:id.startsWith('pitWall')?barrierConcrete:id.startsWith('bridge')?bridgeConcrete:id.startsWith('seats')||id.startsWith('bleachers')||id.startsWith('standRoof')||id.startsWith('fascia')?standMat:id.startsWith('crowd')?CrowdAtlas.peopleMat:id.startsWith('flags')?CrowdAtlas.flagMat:id.startsWith('apronGreen')?apronGreen:id.startsWith('apronGrid')?apronGrid:id.startsWith('apronConcrete')?apronConcrete:id.startsWith('apexWall')?apexPaint:id.startsWith('railPaint')||id.startsWith('wallPaint')?railPaint:id.startsWith('rail')?railSteel:id.startsWith('gantry')?gantrySteel:id.startsWith('kerb')?kerbPaint:id.startsWith('boards')?boardMat:id.startsWith('tyres')?tyreMat:markings);part.name=id;part.receiveShadow=true;part.castShadow=/^(rail|pitWall|standRoof|fascia|bleachers|bridge|gantry|awning)/.test(id);s.add(part);
  }
  for(const [bucket,obj] of inst){
    const far= bucket.startsWith('forestFar'),tree=bucket.startsWith('forest');
