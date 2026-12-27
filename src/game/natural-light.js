@@ -59,6 +59,17 @@ const NaturalLight=(()=>{
       outgoingLight=mix(outgoingLight,overcast,.12+.38*farBeam);
       float treeShade=texture2D(shadeAtlas,(vec2(2600.,1700.)+steelPos.xz*vec2(1.,-1.))/8192.).r;
       float grime=.044*sin(dot(steelPos.xz,vec2(11.674,8.523)))+.050*sin(dot(steelPos.xz,vec2(3.1,-2.8)));
+      float mud53=smoothstep(.21,1.35,.43*cos(panel.x*4.9)+.22*sin(steelPos.y*11.)+.32*cos(steelPos.x*.78+steelPos.z*.3)+.54*(1.-curved));
+      // Abrasion follows the folded lip, grime settles below it.
+      float along=dot(steelPos.xz,vec2(.86,-.71));
+      float strike=smoothstep(.44,.96,.59*sin(along*.29)+.38*cos(steelPos.x*.72+steelPos.z*.35)+.22*sin(along*2.1));
+      float scar=panel.y-.154-.019*sin(along*.52)-.004*sin(along*6.);
+      float scratch=1.-smoothstep(.008,.027+fwidth(scar),abs(scar));
+      float deposits=smoothstep(.10,.86,mud53+.26*(1.-curved)+.12*sin(along*21.));
+      float nearby=1.-smoothstep(18.,89.,length(vViewPosition));
+      outgoingLight*=1.-vec3(.33,.395,.48)*deposits*nearby;
+      outgoingLight*=1.-nearby*strike*(.69*scratch+.34*(1.-smoothstep(.028,.087,abs(scar))));
+      outgoingLight+=vec3(.11,.107,.098)*nearby*strike*(1.-smoothstep(.001,.006+fwidth(scar),abs(scar-.032)));
       outgoingLight*=fastening*(.76+.23*rim+grime*(1.-farBeam))*(1.-.62*treeShade);
       #include <opaque_fragment>`);
    };
@@ -90,9 +101,10 @@ const NaturalLight=(()=>{
    };
  }
  // Ping-pong cube captures. Never sample a face while writing to it.
+ const cockpitDetail={value:0};
  const localCube={value:null},localWeight={value:0};
  let probe=null;
- function capture(r,w,car,interior,cam,enabled){
+ function capture(r,w,car,interior,cam,enabled,hz=30){
    if(!enabled){localWeight.value=0;return}
    if(!probe){
      const target=()=>new T.WebGLCubeRenderTarget(96,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
@@ -101,7 +113,9 @@ const NaturalLight=(()=>{
      probe={lens,front:a,back:b,face:0,at:new T.Vector3(),valid:false,next:0};
    }
    const q=probe,now=performance.now(),distance=q.at.distanceTo(car.position);
-   if(distance>48){q.face=0;q.valid=false;localWeight.value=0;}
+   if(distance>48){q.face=0;q.valid=false;localWeight.value=0;q.due=0;}
+   if(now<(q.due||0))return;
+   q.due=now+1000/Math.max(12,hz);
    if(q.valid)localWeight.value=mix(localWeight.value,.67,.24);
    if(q.face===0&&q.valid&&(distance<4||now<q.next))return;
    if(q.face===0){
@@ -152,7 +166,9 @@ const NaturalLight=(()=>{
        trim.onBeforeCompile=(sh,renderer)=>{
          before.call(trim,sh,renderer);
          sh.uniforms.shadeAtlas=shade;sh.uniforms.cockpitMode=mode;
-         sh.fragmentShader='uniform sampler2D shadeAtlas;uniform float cockpitMode;\n'+sh.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+          sh.uniforms.interiorDetail=cockpitDetail;
+          sh.vertexShader='varying vec3 trimLocal;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntrimLocal=position;');
+         sh.fragmentShader='uniform sampler2D shadeAtlas;uniform float cockpitMode;uniform float interiorDetail;varying vec3 trimLocal;\n'+sh.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
            // Keep the cabin lit by the current sky and sun shadow while
            // limiting open-sky bounce and mirror-like trim reflections.
            vec3 cabinWorld=cameraPosition-vViewPosition*mat3(viewMatrix);
@@ -162,6 +178,26 @@ const NaturalLight=(()=>{
            float skyFill=mix(.66,.97,smoothstep(-.25,.60,skyFacing))*(1.-.28*canopy);
            reflectedLight.indirectDiffuse*=mix(1.,skyFill,cockpitMode);
            reflectedLight.indirectSpecular*=mix(1.,.55,cockpitMode);
+           if(interiorDetail>.5 && cockpitMode>.5){
+             // A broad sky opening and edge highlights. Use the existing canopy
+             // sample so shade moving over the windscreen also affects the trim.
+             float sideFill=.4+.6*abs(normal.x);
+             float facing=1.-max(0.,dot(normal,normalize(vViewPosition)));
+             float rim=facing*facing*(.46+.54*sideFill);
+             float opening=(.49+.51*skyFill)*(1.-.62*canopy);
+             vec3 spill=vec3(.007,.009,.012)*opening*(.50+1.1*rim+.37*skyFacing);
+             if(interiorDetail>1.5){
+               vec2 panel=(trimLocal.xz+trimLocal.y*vec2(.24,.92))*315.;
+               vec2 strand=vec2(panel.x+panel.y,panel.x-panel.y);
+               float fine=1.-smoothstep(.26,1.02,max(fwidth(strand.x),fwidth(strand.y)));
+               float thread=.5+.5*cos(strand.x*3.14)*sin(strand.y*3.14);
+               float micro=fine*(thread-.5)*.23;
+               reflectedLight.indirectDiffuse*=1.+micro;
+               spill*=1.+micro*1.7;
+             }
+             reflectedLight.indirectDiffuse+=spill;
+             reflectedLight.indirectSpecular*=1.18+rim*.54;
+           }
            #ifdef USE_CLEARCOAT
            clearcoatSpecularIndirect*=mix(1.,.44,cockpitMode);
            #endif
@@ -269,19 +305,43 @@ const NaturalLight=(()=>{
  // Only small roadside detail is range limited. Keep every silhouette,
  // all track surfaces, and distant hills. Bounds include the entire batch.
  function details(scene){
+   // The race scene has several thousand static cells. Bound each batch,
+   // including its full radius, before culling. Keep the skyline and the
+   // terrain horizon independent of small spectator and building meshes.
    const list=[];
    for(const obj of scene.children){
-     if(!obj.isMesh||!obj.visible||obj.userData.pavement!==undefined)continue;
-     const small=/^(wireFence|crowd|flags|paint|apron|kerb|tyres|boards|seats|rail)/.test(obj.name);
-     if(!small&&!obj.isInstancedMesh)continue;
-     if(obj.isInstancedMesh&&(!obj.castShadow||obj.material.alphaTest>0))continue;
+     if(!obj.isMesh||!obj.visible)continue;
+     const terrain=obj.userData.pavement!==undefined,tree=obj.isInstancedMesh&&obj.material.alphaTest>0;
+     const small=/^(wireFence|crowd|flags|paint|apron|kerb|verge|tyres|boards|seats|rail|wallPaint|fan|camper|venue|pit|stand|mLink)/.test(obj.name);
+     if(!terrain&&!small&&!obj.isInstancedMesh&&!obj.userData.city)continue;
+     if(tree&&!obj.castShadow)continue;
      const src=obj.isInstancedMesh?obj:obj.geometry;
      if(!src.boundingSphere)src.computeBoundingSphere();
      const {center,radius}=src.boundingSphere;
-     const range=(small?1750:1300)+radius;
-     list.push({obj,x:center.x,z:center.z,limit:range*range});
+     if(radius>1200||!Number.isFinite(radius))continue;
+     obj.updateMatrixWorld(true);
+     const c=center.clone().applyMatrix4(obj.matrixWorld);
+     // Static world cells never need to rebuild their transform per pass.
+     if(!obj.isInstancedMesh||obj.name){obj.matrixAutoUpdate=false;obj.matrixWorldAutoUpdate=false}
+     const range=terrain?(obj.userData.pavement?960:1510):tree?940:obj.userData.city?995:
+       /^(fan|crowd|flags|venue|camper|wireFence)/.test(obj.name)?476:790;
+     const fan=/^(fan\d|crowd|flagPole|flags)/.test(obj.name);
+      const prop=/^venue(Gear|Service|Tyre|Hub)/.test(obj.name);
+      list.push({obj,x:c.x,z:c.z,range,fan,prop,r:radius*obj.matrixWorld.getMaxScaleOnAxis(),terrain});
    }
-   return pos=>{for(const b of list){const dx=pos.x-b.x,dz=pos.z-b.z;b.obj.visible=dx*dx+dz*dz<b.limit;}};
+   let lastX=1e7,lastZ=1e7,lastScale=-1,lastOptions=-1;
+   return (pos,scale=1)=>{
+     const crowd=gfxSettings.crowdDetail,venue=gfxSettings.venueDetail,options=3*crowd+venue;
+      if(lastOptions===options&&scale===lastScale&&(pos.x-lastX)**2+(pos.z-lastZ)**2<36)return;
+     lastOptions=options;lastX=pos.x;lastZ=pos.z;lastScale=scale;
+     for(const b of list){
+       const dx=pos.x-b.x,dz=pos.z-b.z;
+       if((b.fan&&!crowd)||(b.prop&&!venue)){b.obj.visible=false;continue}
+        const range=b.prop?(venue===2?470:216):b.fan?(crowd===2?385:220):b.range;
+        const reach=range*(b.terrain?Math.max(.93,scale):scale)+b.r;
+       b.obj.visible=dx*dx+dz*dz<reach*reach;
+     }
+   };
  }
- return {capture,rail,crown,car,canopy,stamp,contact,atCar,details};
+ return {cockpitDetail,capture,rail,crown,car,canopy,stamp,contact,atCar,details};
 })();

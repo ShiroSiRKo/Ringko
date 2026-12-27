@@ -4,23 +4,23 @@
 
 # Ringko · Green Hell
 
-**v0.52**　·　Windows x64　·　单人离线计时 / Offline time trial　·　中文 / English
+**v0.56**　·　Windows x64　·　单人离线计时 / Offline time trial　·　中文 / English
 
 选一辆 GT3，从维修区驶出，或飞驰过线直接计时。沿着纽博格林 GP 赛道驶入北环，在 **25.378 km** 的一圈里追逐个人最佳。朋友比你快了两秒？交换圈速码，把对方的成绩放到驾驶界面上，看看差距出在九段中的哪一段。
 
 Pick a GT3 and head out of the pits, or take a flying start. Chase your personal best over **25.378 km** from the Nürburgring GP circuit to the Nordschleife. A friend beat you by two seconds? Trade lap codes and put their time on your HUD to see which of the nine sectors made the difference.
 
-**本版更新**　Schumacher S 内侧路肩已连通，Hohenrain 恢复制动区左侧护栏、通道和右侧路肩外的网格。北环沿线新增马修、岗亭、路面起伏与车迷喷字。旧存档保留，v0.52 单独计时。
+**本版更新**　Veedol 第一个左弯的黄色防切弯路肩加大了。正常走线仍能用红白路肩，切得更深会压到凸起。沿途增加了制动擦痕和车迷涂鸦。仪表现在只更新变化的部分，改键、暂停和备用启动也有修复。保留旧存档，v0.56 单独计时。
 
-**New in v0.52**　Look for the continuous inside kerb at Schumacher S and the guardrail opening and grid pavers at Hohenrain. Marshals, shelters, worn fan paint and small bumps line the Nordschleife. Your previous saves are retained. Lap records are separate for this version.
+**New in v0.56**　The yellow kerb at the first left of Veedol is larger. You can still ride the red and white kerb, but cutting deeper puts a wheel on the raised section. Look for brake marks and fan paint around the lap. The HUD updates only what changes. We also fixed key rebinding, pause controls and launcher recovery. Existing saves are retained, with separate lap records for v0.56.
 
 ## 实机截图 · Screenshots
 
-[![Hohenrain 右弯 · Hohenrain exit](docs/screenshots/v052-grid.jpg)](docs/screenshots/v052-grid.jpg)
+[![Schumacher S · 右弯 / Right kerb](docs/screenshots/v056-s2.jpg)](docs/screenshots/v056-s2.jpg)
 
 | 车库 · Garage | 维修区 · Pit lane |
 | --- | --- |
-| [![车库 · Garage](docs/screenshots/v052-garage.jpg)](docs/screenshots/v052-garage.jpg) | [![维修区 · Pit lane](docs/screenshots/v052-pit.jpg)](docs/screenshots/v052-pit.jpg) |
+| [![车库 · Garage](docs/screenshots/v056-garage.jpg)](docs/screenshots/v056-garage.jpg) | [![维修区 · Pit lane](docs/screenshots/v056-pit.jpg)](docs/screenshots/v056-pit.jpg) |
 
 **[查看全部截图 · View all screenshots →](docs/screenshots.md)**
 
@@ -30,7 +30,7 @@ Pick a GT3 and head out of the pits, or take a flying start. Chase your personal
 2. 右键压缩包，选择「全部解压」。让 `Ringko.exe` 和 `game` 文件夹留在一起，双击 `Ringko.exe`。<br>Right-click the ZIP and choose **Extract All**. Keep `Ringko.exe` next to the `game` folder and double-click it.
 3. 第一次建议选 **飞驰起步 + 自动换挡**。正向通过起终点线就开始计时。想从维修区出发，可以选择「维修区出站」，限速 60 km/h，按顺序通过检查点，完成出站圈再计时。<br>Try **Flying start** with the automatic gearbox. Cross the line in the race direction to start timing. If you start from the **Pit lane**, observe the 60 km/h limit and pass the checkpoints in order on your out lap.
 
-| 运行条件 / Requirements | v0.52 玩家包 / Windows build |
+| 运行条件 / Requirements | v0.56 玩家包 / Windows build |
 | --- | --- |
 | 系统 / System | Windows x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) |
 | 空间 / Storage | 下载约 237 MiB，解压后约 343 MiB，另需存档和缓存空间。<br>About 237 MiB to download and 343 MiB extracted, plus space for saves and cache. |
@@ -82,7 +82,7 @@ Press **F1** for controls and **F3** for performance data. You can rebind keyboa
 
 Lap codes include the car number, lap status, total time and nine splits. They contain no account information. Imported times are unverified and never count as personal bests.
 
-若桌面启动失败，可用 Chrome 打开 `game/index.html`。浏览器和桌面版分别存档。<br>If the launcher fails, open `game/index.html` in Chrome. Browser and desktop profiles are separate.
+若桌面启动失败或黑屏，可双击「用浏览器启动.cmd」，也可以用 Chrome 打开 `game/index.html`。浏览器和桌面版分别存档。<br>If the launcher fails or the window stays blank, open `game/index.html` in Chrome. Browser and desktop profiles are separate.
 
 <details>
 <summary><strong>常见问题 · Troubleshooting and saves</strong></summary>

@@ -35,6 +35,18 @@ function circuitArchitecture(scene){
    c.fillStyle='#515b5e';c.fillRect(left-3,24,w+6,161);c.fillStyle=grad;c.fillRect(left,28,w,151);
    c.fillStyle=tower?'#9ca8a8':'#babcb7';c.fillRect(left+w*.55,28,3,151);
    c.fillStyle='#6e7778';c.fillRect(left,109,w,2);
+   // Recessed glazing, interior sunblinds, drainage and concrete sills.
+   c.fillStyle='rgba(22,30,35,.32)';c.fillRect(left,28,w,11);
+   c.fillStyle='rgba(214,220,211,.12)';c.fillRect(left+5,34,w*.39,67);
+   if((i+type)%3===1)for(let k=0;k<8;k++){
+     c.fillStyle='rgba(151,157,146,.33)';c.fillRect(left+w*.60,34+k*5,w*.36,3);
+   }
+   for(let k=0;k<3;k++){
+     const xx=x+3+k*42;
+     c.fillStyle='rgba(77,78,71,.27)';c.fillRect(xx,186,2,12+((i+1)*k*7)%30);
+     c.fillStyle='rgba(241,243,233,.26)';c.fillRect(xx+2,188,1,18);
+   }
+   c.fillStyle='rgba(27,34,38,.42)';c.fillRect(left,179,w,4);
    if(hotel){c.fillStyle='#3b4448';c.fillRect(x+6,207,116,14);}
    if(tower){c.fillStyle='#d2d4ca';c.fillRect(x,11,128,11);c.fillRect(x,191,128,10);}
    if(!tower){c.fillStyle='#adafa8';c.fillRect(x+9,175,112,7);c.fillStyle='#647071';c.fillRect(x+8,165,112,3);}

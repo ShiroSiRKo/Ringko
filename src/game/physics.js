@@ -202,8 +202,20 @@ function drive(a,c,input,dt=DT){
       kerbWheels++;
       // Lateral component of the raised surface normal, in vehicle axes.
       const slope=(Course.wheelSurface(point,station,offset+.078,a.inPit).h-Course.wheelSurface(point,station,offset-.078,a.inPit).h)/.156;
-      const push=-clamp(slope,-.65,.65)*normal*.72*clamp(speed/4,0,1);
-      const rad=a.yaw-point.yaw,dx=push*Math.sin(rad),dy=push*Math.cos(rad);
+      // Both components of the surface normal, rotated into vehicle axes.
+      // Sample along the path only on a raised strip, never on ordinary asphalt.
+      const high=!!contact.sausage;
+      const sample=ds=>Course.wheelSurface(path.at(station+ds),station+ds,offset,false).h;
+      const pitch=clamp((sample(.18)-sample(-.18))/.36,-.48,.48);
+      const rad=a.yaw-point.yaw,cs=Math.cos(rad),sn=Math.sin(rad);
+      const load=normal*clamp(1+.12*wheelRate+2.6*tyreError,.18,1.95)*clamp(speed/4,0,1);
+      const push=-clamp(slope,-.87,.87)*load*(high?.98:.74);
+      const forward=-pitch*load;
+      // Compression dissipates energy. Its off-centre application yaws the
+      // chassis, without any steering override or timer attached to a corner.
+      const loss=clamp(.048*Math.abs(wheelRate)+.92*Math.abs(tyreError),0,.46);
+      const resisting=load*loss*(high?1.18:.32)*Math.tanh(a.u/3);
+      const dx=forward*cs+push*sn-resisting,dy=push*cs-forward*sn;
       lipX+=dx;lipY+=dy;lipYaw+=dy*arm-dx*side*track;
       kerbShock=Math.max(kerbShock,Math.abs(wheelRate)*.23+Math.max(0,deflection)*2.2);
      }
@@ -211,7 +223,13 @@ function drive(a,c,input,dt=DT){
      // Use tyre travel and impact velocity to redistribute load across an
      // axle. Chassis forces already include pitch and roll transfer above.
      const impact=wheelTravel*2.4+wheelRate*.085;
-     const gripLoad=normal*(turf?clamp(.96+impact-Math.abs(wheelRate)*.12,.51,1.04):clamp(1+impact,.72,1.32));
+     // Negative suspension travel after a hard landing also reduces
+      // traction on the following asphalt while the contact patch unloads.
+      const rebounding=base>.012||rate< -1.45;
+      const extension=rebounding?clamp((body-wheelTravel-.013)*9,0,.61):0;
+      const unload=contact.sausage?clamp(1-.129*Math.abs(wheelRate)-1.9*Math.abs(tyreError),.18,1):
+        1-Math.max(extension,clamp((-rate-1.45)*.14,0,.44));
+      const gripLoad=normal*unload*(turf?clamp(.96+impact-Math.abs(wheelRate)*.12,.51,1.04):clamp(1+impact,.72,1.32));
      patchLoad+=gripLoad;
      const asphaltGrip=slickGain*(rear?1+.017*fast:1);
      const friction=contact.kind===0?contact.grip*asphaltGrip:contact.grip*(turf?1+.24*crawl:1);
@@ -325,6 +343,7 @@ function drive(a,c,input,dt=DT){
  a.omegaF=(omega[0]+omega[2])*.5;a.omegaR=(omega[1]+omega[3])*.5;
  a.wheelOmega=omega;a.patchAngles=alpha;a.wheelSlip=kDrive;a.diffTorque=split*wheel;
  a.telemetry={slips,caps,forcesX,forcesY,locks,frontLoad:loadF/totalLoad,relief};
+ a.edgeFx=lipX;a.edgeFy=lipY;a.edgeMoment=lipYaw;
  const drag=air*c.cd+weight*(.014+.17*a.gravelFraction)+groundDrag;
  const [grade,bank]=SurveyGradient(p,a.d);
  const gradeForce=9.81*grade,bankForce=9.81*bank;

@@ -39,7 +39,8 @@ function roadsidePlants(scene){
    for(let i=0;i<4;i++){
     const d=side*(p.w+.58+rand()**1.52*8.7);
     if([d,d-side*.24,d+side*.24].some(offset=>Course.wheelSurface(p,s,offset,false).kind!==2))continue;
-    const pt=Ground.onPath(p,d,-.015);record(group.grass,pt,.68+rand()*.99,rand()*6.28);
+    const vergeHeight=Course.shoulderHeight(p,s,side,Course.edgeLayers(p,s,side),Math.abs(d)-p.w);
+    const pt=Ground.onPath(p,d,vergeHeight-.015);record(group.grass,pt,.68+rand()*.99,rand()*6.28);
    }
    if(s>4120&&s<24580){
     // A hedge line hugging the barrier, then undergrowth reaching back to the

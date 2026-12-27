@@ -1,5 +1,32 @@
 // GP installations. Positions follow the local survey datum except for movable
 // event equipment, which stays in the service areas behind the safety barrier.
+// Fade the upper edge, wash down from fasteners, accumulate dirt at the foot.
+function weatherPanel(canvas,seed,low=false){
+ const x=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ let n=seed;const rnd=()=>((n=Math.imul(n,1664525)+1013904223|0)>>>0)/4294967296;
+ x.save();
+ const grad=x.createLinearGradient(0,0,0,h);
+ grad.addColorStop(0,'rgba(229,221,199,.22)');grad.addColorStop(.18,'rgba(224,208,185,.05)');
+ grad.addColorStop(.62,'rgba(71,58,43,.03)');grad.addColorStop(1,'rgba(52,39,24,.52)');
+ x.fillStyle=grad;x.fillRect(0,0,w,h);
+ for(let i=0;i<156;i++){
+  const a=w*rnd(),len=h*(.07+.76*rnd()**3);
+  const wet=x.createLinearGradient(a,0,a,len);
+  wet.addColorStop(0,'rgba(52,41,31,'+(.04+rnd()*.25)+')');wet.addColorStop(1,'rgba(52,42,29,0)');
+  x.fillStyle=wet;x.fillRect(a,0,.8+rnd()*4,len);
+ }
+ for(let i=0;i<1300;i++){
+   const y=rnd()**2;
+   x.fillStyle='rgba(78,63,45,'+(.07+.49*rnd())+')';
+   x.fillRect(rnd()*w,h*(1-.45*y),1+rnd()*5,.8+rnd()*2.3);
+ }
+ if(low)for(let i=0;i<38;i++){
+   const a=rnd()*w,b=h*(.68+.174*rnd()),len=w*(.035+.33*rnd());
+   x.lineWidth=.6+rnd()**3*6;x.strokeStyle=i%5?'rgba(26,22,19,.48)':'rgba(215,209,187,.58)';
+   x.beginPath();x.moveTo(a,b);x.lineTo(a+len,b-len*.017);x.stroke();
+ }
+ x.restore();
+}
 function buildGrandPrix(scene,quad,item){
  const T=THREE,{road,pit}=Course,cube=new T.BoxGeometry(1,1,1),loc=Ground.onPath;
  const screenFrame=0x333f46,steel=0x69767d,frame=0xa1a9ab,slab=0xa8a899;
@@ -40,6 +67,7 @@ function buildGrandPrix(scene,quad,item){
    }
    ctx.textAlign='center';ctx.font='bold 19px Arial';ctx.fillText('DRIVING PERFORMANCE',402,121);
   }else ctx.fillText(name,384,77,700);
+  weatherPanel(c,name.charCodeAt(0)*543+name.length);
   const tex=new T.CanvasTexture(c);tex.anisotropy=8;tex.colorSpace=T.SRGBColorSpace;
   const mat=new T.MeshLambertMaterial({map:tex});labels.set(name,mat);return mat;
  }
@@ -144,6 +172,64 @@ function buildGrandPrix(scene,quad,item){
    const q=road.at(s+1.42),tank=loc(q,side*(Course.limits(q,s+1.42,false,side)+1.14),.265);
    item('marshalBottle',extinguisher,0xb02718,tank,[1,1,1]);
    item('venueHut',cube,0x253031,[tank[0],tank[1]+.30,tank[2]],[.076,.097,.162],q.yaw);
+ }
+ // N24 diversion across the unused GP route. The hard barrier follows
+ // Course.limits. All temporary fencing and recovery equipment sit behind it.
+ {
+   const point=(s,side,offset,h)=>{
+     const p=road.at(s);
+     return loc(p,side*(Course.limits(p,s,false,side)+offset),h);
+   };
+   for(const [side,from,to] of [[1,4038,4096],[-1,4028,4070]]){
+     for(let s=from;s<to;s+=3.5){
+       const a=(x,h)=>point(s+x,side,1.12,h);
+       beam('venueFrame',a(0,-.28),a(0,3.18),.072,steel);
+       beam('venueFrame',a(0,3.12),a(3.5,3.12),.058,frame);
+       quad('wireFence',a(0,.77),a(0,3.12),a(3.5,3.12),a(3.5,.77),0xb7bec2,[[0,0],[0,2.35],[3.5,2.35],[3.5,0]]);
+       if(side>0&&s>4050){
+         quad('wallPaint',a(0,.59),a(3.47,.59),a(3.47,2.66),a(0,2.66),0x222629);
+         quad('wallPaint',a(0,.61),a(3.47,.61),a(3.47,.78),a(0,.78),0x282f45);
+       }
+       if(s%7<3.5)beam('venueFrame',a(0,2.54),point(s,side,2.42,0),.057,frame);
+     }
+   }
+   for(const [s,side,paint] of [[4041,-1,0xe7e3da],[4054,1,0xe9e5d9],[4069,1,0x222b3a],[4083,1,0xc8c9bc]]){
+     const p=road.at(s),base=point(s,side,7,0);
+     const pt=(x,y,z)=>[base[0]+x*p.tz-z*p.tx,base[1]+y,base[2]+x*p.tx+z*p.tz];
+     const box=(x,y,z,w,h,l,c)=>item('venueHut',cube,c,pt(x,y,z),[w,h,l],p.yaw);
+     for(const u of [-1,1]){
+       for(const v of [-1,1])box(u*2.43,1.07,v*3.30,.078,3.58,.078,frame);
+       const a=pt(2.6*u,2.83,-3.48),b=pt(2.6*u,2.83,3.48);
+       quad('wallPaint',a,b,pt(0,4.06,3.48),pt(0,4.06,-3.48),paint);
+       quad('wallPaint',pt(-2.6,2.83,u*3.48),pt(2.6,2.83,u*3.48),pt(0,4.06,u*3.48),pt(0,4.06,u*3.48),paint);
+       box(2.53*u,2.67,0,.09,.35,6.98,paint);
+     }
+     box(2.34*side,1.36,0,.07,2.67,6.57,paint);
+     box(0,2.63,3.43,5.1,.37,.1,0x2d3135);
+     box(.55,.54,.78,1.28,1.28,2.3,0x414345);
+     box(-.37,1.02,1.6,.64,1.93,.64,0xd93d1d);
+     if(side===1){
+       box(.23,4.29,-2.66,.085,10.9,.085,steel);
+       box(.23,9.66,-2.66,1.24,.53,.18,0xb1b8bd);
+       box(.23,9.66,-2.55,1.12,.38,.08,0xe3dfc2);
+     }
+   }
+   // Bright diverging line on the paved GP branch and temporary cones.
+   const stripe=(s,d)=>{const p=road.at(s);return loc(p,p.w+d,.027)};
+   for(let s=3982;s<4053;s++){
+     const offset=x=>.12+.00148*(x-3982)**2;
+     const x=offset(s),y=offset(s+1);
+     quad('paint',stripe(s,x),stripe(s,x+.17),stripe(s+1,y+.17),stripe(s+1,y),0xe5e2d6);
+   }
+   const cone=new T.CylinderGeometry(.04,.175,.67,9),ring=new T.CylinderGeometry(.084,.106,.101,9);
+   for(let s=4012;s<=4052;s+=5){
+     const p=road.at(s),d=Math.max(Course.edgeLayers(p,s,1).outer+.38,.62+.00148*(s-3982)**2);
+     const base=loc(p,p.w+d);
+     const at=y=>[base[0],base[1]+y,base[2]];
+     item('venueHut',cube,0x262624,at(.034),[.46,.072,.46],p.yaw);
+     item('linkCone',cone,0xe84e15,at(.39),[1,1,1]);
+     item('linkTape',ring,0xefece1,at(.46),[1,1,1]);
+   }
  }
  // Static recovery crane and broadcast platform, placed on service hardstands.
  for(const [s,side,extend,colour] of [[513,1,11,0xcfa343],[1590,-1,9,0xd49837],[3587,1,12,0xdeb24e],[7934,-1,15,0xb85b38],[24627,-1,16,0x984e32]]){
