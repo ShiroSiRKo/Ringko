@@ -3,7 +3,7 @@ function createDriver(){
  const ranges={
   dead:[0,24,8,'摇杆死区','Stick dead zone'],curve:[100,220,130,'摇杆响应指数','Stick exponent'],
   filter:[0,100,58,'高速转向平滑','High-speed smoothing'],strength:[0,100,65,'手柄震动','Rumble'],
-  stabilize:[0,100,68,'追尾视角稳定','Chase stability'],level:[0,100,45,'座舱地平线稳定','Cockpit horizon stability']
+  stabilize:[0,100,68,'追尾视角稳定','Chase stability'],motion:[0,100,82,'追尾动态视野','Chase speed effect'],level:[0,100,45,'座舱地平线稳定','Cockpit horizon stability']
  };
  const prefs={};
  for(const [k,[lo,hi,d]] of Object.entries(ranges)){
@@ -11,7 +11,7 @@ function createDriver(){
  }
  prefs.override=getPref('driver-override',true)!==false;
  function options(p,view){
-  for(const k of view?['stabilize','level']:['dead','curve','filter','strength']){
+  for(const k of view?['stabilize','motion','level']:['dead','curve','filter','strength']){
     const [lo,hi,d,zh,en]=ranges[k],label=()=>k==='curve'?(prefs[k]/100).toFixed(2):prefs[k]+'%';
     const o=el('em',{text:label()});
     p.append(setrow(L(zh,en),slider(lo,hi,prefs[k],v=>{prefs[k]=v;save('driver-'+k,v);o.textContent=label();if(k==='strength'&&!v)stop()}),o));
@@ -55,19 +55,45 @@ function createDriver(){
  }
  addEventListener('blur',stop);addEventListener('pagehide',stop);
  addEventListener('gamepaddisconnected',e=>{if(pad?.index===e.gamepad.index)connect(null)});
- // At turn-in prioritise heading. As the rear steps out, look more with
- // the body. One time constant for the orbit and no second camera lag.
+ // Track world heading, not the steering command. Integrate a moving target
+ // over the frame so that a steering reversal looks similar at 30 and 165 Hz.
+ const orbit={last:0,bias:0,lag:0,speed:0,dolly:0,pitch:0,lift:0};
+ const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
  function chaseHeading(current,yaw,u,v,dt,focused){
-   const weight=prefs.stabilize/100,wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
-   if(!weight||!focused||dt<=0)return yaw;
-   const slip=Math.atan2(v,Math.max(5,u))*clamp((u-3)/8,0,1);
-   const drift=clamp((Math.abs(slip)-.05)/.18,0,1);
-   const bias=weight*(.43-.27*drift)*clamp(slip,-.40,.40);
-   const aim=yaw+bias;
-   const tau=.019+.035*weight-.014*drift;
-   const follow=1-Math.exp(-dt/tau);
-   const next=current+wrap(aim-current)*follow;
-   return yaw+clamp(wrap(next-yaw),-.13*weight,.13*weight);
+   const w=prefs.stabilize*.01;
+   const t=clamp((u-3)/10,0,1);
+   const slip=Math.atan2(v,Math.max(5,u))*t*t*(3-2*t);
+   const bias=.54*w*.36*Math.tanh(slip/.36);
+   const turn=wrap(yaw-orbit.last);
+   if(!focused||!w||Math.abs(turn)>1.1){
+     orbit.lag=0;orbit.last=yaw;orbit.bias=bias;
+     return yaw;
+   }
+   if(dt<=0)return current;
+   const x=dt/(.102*w),k=-Math.expm1(-x);
+   // lag = difference between filtered heading and the unwrapped body yaw.
+   orbit.lag=bias+(orbit.lag-orbit.bias)*(1-k)-(turn+bias-orbit.bias)*k/x;
+   orbit.bias=bias;orbit.last=yaw;
+   const limit=.265*w;
+   return yaw+limit*Math.tanh(orbit.lag/limit);
  }
- return {options,stick,prefs,connect,stop,rumble,chaseHeading};
+ function chaseRig(yaw,car,grade,lift,dt,focused){
+   const o=orbit,amount=prefs.motion*.01;
+   const approach=(a,b,tau)=>focused?a+(b-a)*(-Math.expm1(-dt/tau)):b;
+   const speed=Math.hypot(car.u,car.v);
+   o.yaw=chaseHeading(o.yaw,yaw,car.u,car.v,dt,focused&&Number.isFinite(o.yaw));
+   o.speed=approach(o.speed,speed,.26);
+   const t=clamp(o.speed/82,0,1),fast=t*t*(3-2*t);
+   // Acceleration is already low-pass filtered by the chassis. Suppress
+   // stationary rumble, shift impulses and the apparent decel during a spin.
+   const push=Math.tanh(car.ax/9)*clamp(car.u/12,0,1)*clamp(1-Math.abs(car.v)/(speed+1),0,1);
+   o.dolly=approach(o.dolly,push,.18);
+   o.pitch=approach(o.pitch,grade-car.pitch*.28,.064);
+   o.lift=approach(o.lift,lift,.074);
+   o.fov=60+amount*(-5+13.2*(.42*t+.58*fast));
+   o.distance=7.05+amount*(-.47+.94*t+.29*o.dolly);
+   o.aim=yaw-.50*wrap(yaw-o.yaw);
+   return o;
+ }
+ return {options,stick,prefs,connect,stop,rumble,chaseHeading,chaseRig};
 }

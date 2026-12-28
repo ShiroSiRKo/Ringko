@@ -1,44 +1,56 @@
-# Ringko · Green Hell　/　v0.56
+# Ringko · Green Hell　/　v0.57
 
 [返回首页 / Home](../README.md) · [English guide](../README.en.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest)
 
 点击图片放大查看。 · Select a screenshot to enlarge it.
 
+### 后追视角 / Chase camera
+
+[![后追视角 / Chase camera](screenshots/v057-straight.jpg)](screenshots/v057-straight.jpg)
+
+### 砂石扬尘 · 受控试车 / Gravel spray test
+
+[![砂石扬尘 · 受控试车 / Gravel spray test](screenshots/v057-gravel.jpg)](screenshots/v057-gravel.jpg)
+
+### 草地空转 · 受控试车 / Wheelspin test
+
+[![草地空转 · 受控试车 / Wheelspin test](screenshots/v057-spin.jpg)](screenshots/v057-spin.jpg)
+
 ### Schumacher S · 右弯 / Right kerb
 
-[![Schumacher S · 右弯 / Right kerb](screenshots/v056-s2.jpg)](screenshots/v056-s2.jpg)
+[![Schumacher S · 右弯 / Right kerb](screenshots/v057-s2.jpg)](screenshots/v057-s2.jpg)
 
 ### Veedol · 黄色防切弯路肩 / Raised kerb
 
-[![Veedol · 黄色防切弯路肩 / Raised kerb](screenshots/v056-yellow.jpg)](screenshots/v056-yellow.jpg)
+[![Veedol · 黄色防切弯路肩 / Raised kerb](screenshots/v057-yellow.jpg)](screenshots/v057-yellow.jpg)
 
 ### 驾驶舱 / Cockpit
 
-[![驾驶舱 / Cockpit](screenshots/v056-s3.jpg)](screenshots/v056-s3.jpg)
+[![驾驶舱 / Cockpit](screenshots/v057-s3.jpg)](screenshots/v057-s3.jpg)
 
 ### 北环观众区 / Nordschleife spectators
 
-[![北环观众区 / Nordschleife spectators](screenshots/v056-party.jpg)](screenshots/v056-party.jpg)
+[![北环观众区 / Nordschleife spectators](screenshots/v057-party.jpg)](screenshots/v057-party.jpg)
 
 ### 路面喷字 / Fan paint
 
-[![路面喷字 / Fan paint](screenshots/v056-wipper.jpg)](screenshots/v056-wipper.jpg)
+[![路面喷字 / Fan paint](screenshots/v057-wipper.jpg)](screenshots/v057-wipper.jpg)
 
 ### Hohenrain · 网格铺装 / Grid pavers
 
-[![Hohenrain · 网格铺装 / Grid pavers](screenshots/v056-grid.jpg)](screenshots/v056-grid.jpg)
+[![Hohenrain · 网格铺装 / Grid pavers](screenshots/v057-grid.jpg)](screenshots/v057-grid.jpg)
 
 ### 飞驰起步 / Flying start
 
-[![飞驰起步 / Flying start](screenshots/v056-flying.jpg)](screenshots/v056-flying.jpg)
+[![飞驰起步 / Flying start](screenshots/v057-flying.jpg)](screenshots/v057-flying.jpg)
 
 ### 维修区 / Pit lane
 
-[![维修区 / Pit lane](screenshots/v056-pit.jpg)](screenshots/v056-pit.jpg)
+[![维修区 / Pit lane](screenshots/v057-pit.jpg)](screenshots/v057-pit.jpg)
 
 ### 车库 / Garage
 
-[![车库 / Garage](screenshots/v056-garage.jpg)](screenshots/v056-garage.jpg)
+[![车库 / Garage](screenshots/v057-garage.jpg)](screenshots/v057-garage.jpg)
 
 ## v0.41 历史截图 / Archived screenshots
 

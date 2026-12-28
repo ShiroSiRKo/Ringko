@@ -8,7 +8,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("Ringko: Green Hell")]
 [assembly: AssemblyProduct("Ringko: Green Hell — Nürburgring Time Trial")]
 [assembly: AssemblyDescription("Ringko: Green Hell — Nürburgring Time Trial")]
-[assembly: AssemblyVersion("0.56.0.0")]
+[assembly: AssemblyVersion("0.57.0.0")]
 class GameWindow : Form {
     WebView2 view = new WebView2();
     FormBorderStyle oldStyle;
@@ -58,7 +58,7 @@ class GameWindow : Form {
     GameWindow(){
         cutoff.Tick+=delegate{StopMotor();};Deactivate+=delegate{StopMotor();};FormClosing+=delegate{StopMotor();};
         game=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"game");
-        Text="Ringko: Green Hell · v0.56 · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
+        Text="Ringko: Green Hell · v0.57 · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
         ClientSize=new Size(1366,768); MinimumSize=new Size(820,550);
         StartPosition=FormStartPosition.CenterScreen;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -72,7 +72,11 @@ class GameWindow : Form {
             startup.Start();
             try{
                 if(!File.Exists(Path.Combine(game,"index.html")))throw new FileNotFoundException("请将整个压缩包解压后启动。");
+#if PREVIEW
+                string profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ringko-Preview",typeof(GameWindow).Assembly.GetName().Version.ToString(2),"Profile");
+#else
                 string profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ringko","Profile");
+#endif
                 var options=new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
                 var env=await CoreWebView2Environment.CreateAsync(null,profile,options);
                 await view.EnsureCoreWebView2Async(env);

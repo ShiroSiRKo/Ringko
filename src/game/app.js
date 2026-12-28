@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),fmt=t=>{if(!t||!Number.isFinite(t))return '—';const ms=Math.round(t*1000);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
 const signed=d=>(d<0?'−':'+')+Math.abs(d).toFixed(3);
-const PREF='ringko.',VERSION='0.56',RULE='p56';
+const PREF='ringko.',VERSION='0.57',RULE='p57';
 // Settings keep their old storage prefix as a fallback, so nothing is lost by the rename.
 function getPref(k,def){try{const v=localStorage.getItem(PREF+k);if(v!==null)return JSON.parse(v)??def}catch{}try{const v=localStorage.getItem('eifel24.2.'+k);return v===null?def:(JSON.parse(v)??def)}catch{return def}}
 function save(k,v){try{localStorage.setItem(PREF+k,JSON.stringify(v))}catch{}}
@@ -403,7 +403,7 @@ function size(){
   camera.updateProjectionMatrix();
 }
 function makeInterior(){const g=new THREE.Group();g.userData.paint=fitCockpit(g,selected);return g}
-function resetState(mode='pit'){visualFX?.marks.clear();a=mode==='flying'?flyingCar(CARS[selected]):spawnCar();previousPose=null;history=[];histFrames=0;rewinding=false;focusedCamera=false;acc=0;keys.clear();resetHudRpm()}
+function resetState(mode='pit'){visualFX?.clear();a=mode==='flying'?flyingCar(CARS[selected]):spawnCar();previousPose=null;history=[];histFrames=0;rewinding=false;focusedCamera=false;acc=0;keys.clear();resetHudRpm()}
 const paint=()=>new Promise(r=>{let done=false;const f=()=>{if(!done){done=true;r()}};requestAnimationFrame(()=>setTimeout(f,0));setTimeout(f,80)});
 const STAGES=[()=>L('天空与场景','Sky & scene'),()=>L('护栏与看台','Barriers & stands'),()=>L('维修区与路面','Pit lane & road'),()=>L('地形与植被','Terrain & vegetation'),()=>L('建筑与标识','Buildings & signs'),()=>L('车辆','Cars'),()=>L('声音','Audio'),()=>L('就绪','Ready')];
 const STAGE_AT=[0,1,1,2,3,4],STAGE_P=[.03,.15,.3,.45,.72,.88];
@@ -466,7 +466,7 @@ function resume(){if(phase!=='pause')return;closeOverlay('pause');phase='run';ke
 function back(){closeOverlay('pause');phase='garage';sessionReset();$('garage').hidden=false;$('hud').hidden=true;document.body.classList.remove('racing');audioFX.quiet(true);lobbyMusic.restart();hydrateChoice();size();applyLook();showGw88Reward()}
 function cycleCamera(){camMode=(camMode+1)%4;if(!gfxSettings.ssao)size();save('camera',camMode);focusedCamera=false;applyLook();notify(L(camNames[camMode][0],camNames[camMode][1])+L('视角',' view'),1.2)}
 function changeMode(){if(a)a.manualHold=0;auto=!auto;save('auto',auto);renderOpts();notify(auto?L('自动换挡','Automatic gearbox'):L('手动序列换挡','Manual gearbox'))}
-function recover(){visualFX?.marks.clear();const p=(a.inPit?Course.pit:Course.road).at(a.s);Object.assign(a,{d:0,u:0,v:0,r:0,steer:0,rackRate:0,railRub:0,floorRub:0,floorLoaded:false,bottomTimer:0,hit:0,yaw:p.yaw,gear:1,omegaF:0,omegaR:0,tcCut:0,absF:0,absR:0,bcCut:0,recovered:!!a.lap,shift:0,wheelOmega:null,patchAngles:null,transferAx:0,releases:null,throttle:0,manualHold:0,ax:0,ay:0,roll:0,pitch:0,heave:0,rollRate:0,pitchRate:0,heaveRate:0,ride:[0,0,0,0],rideRate:[0,0,0,0]});history=[];previousPose=null;focusedCamera=false;resume();notify(L('车辆已扶正 · 当前圈为练习圈','Car recovered · this lap is a practice lap'))}
+function recover(){visualFX?.clear();const p=(a.inPit?Course.pit:Course.road).at(a.s);Object.assign(a,{d:0,u:0,v:0,r:0,steer:0,rackRate:0,railRub:0,floorRub:0,floorLoaded:false,bottomTimer:0,hit:0,yaw:p.yaw,gear:1,omegaF:0,omegaR:0,tcCut:0,absF:0,absR:0,bcCut:0,recovered:!!a.lap,shift:0,wheelOmega:null,patchAngles:null,transferAx:0,releases:null,throttle:0,manualHold:0,ax:0,ay:0,roll:0,pitch:0,heave:0,rollRate:0,pitchRate:0,heaveRate:0,ride:[0,0,0,0],rideRate:[0,0,0,0]});history=[];previousPose=null;focusedCamera=false;resume();notify(L('车辆已扶正 · 当前圈为练习圈','Car recovered · this lap is a practice lap'))}
 
 /* ---------- hidden car reward ---------- */
 function saveGw88Unlock(state){gw88Unlock=state;save(GW88_UNLOCK,state)}
@@ -555,6 +555,7 @@ const seatByCar=CARS.map((_,i)=>Object.fromEntries(viewSettings.map(([key,,min,m
 function syncSeat(){for(const [key] of viewSettings){const s=$('seat-'+key);if(s){s.value=seatByCar[selected][key];$('value-'+key).textContent=s.value;s.dispatchEvent(new Event('input'))}}}
 function paneView(p){
   Driver.options(p,true);
+  p.append(el('p',{class:'desc',text:L('追尾视角稳定越高，车身相对镜头的转动越明显。动态视野控制随车速变化的广角和加减速时的跟车距离，设为 0 可固定。','Higher chase stability lets the car rotate more within the frame. Set the speed effect to zero for a fixed field of view and distance.')}));
   for(const [key,names,min,max] of viewSettings){const out=el('em',{text:seatByCar[selected][key]});
     p.append(setrow(L(names[0],names[1]),slider(min,max,seatByCar[selected][key],v=>{seatByCar[selected][key]=v;out.textContent=v;save('seat-'+selected+'-'+key,v)}),out))}
 }
@@ -868,12 +869,12 @@ function interpolatedPose(previous,current,t){
   if(!current.inPit)ds-=Math.round(ds/Course.L)*Course.L;
   if(Math.abs(ds)>4)return current;
   q.s=previous.s+t*ds;q.yaw=previous.yaw+t*angle(current.yaw-previous.yaw);
-  for(const k of ['u','v','d','steer','pitch','roll','heave'])q[k]=mix(previous[k],current[k],t);
+  for(const k of ['u','v','d','steer','pitch','roll','heave','ax'])q[k]=mix(previous[k],current[k],t);
   q.ride=current.ride.map((h,i)=>mix(previous.ride[i],h,t));
   return q;
 }
 
-const upAxis=new THREE.Vector3(0,1,0);let cameraYaw=0;
+const chaseRotation=new THREE.Euler(0,0,0,'YXZ');
 const steeringAxes=[.11,.347,.16,.2133].map(tilt=>new THREE.Vector3(0,Math.sin(tilt),Math.cos(tilt)));
 const wheelBumpTravel=[[.041,.049],[.039,.047],[.044,.052],[.038,.041]];
 const visibleTravel=new Float32Array(4);
@@ -927,7 +928,6 @@ function renderDrive(dt){
  const v=Gfx.v,rot=raceCar.quaternion;
  const wpos=(x,y,z)=>v(x,y,z).applyQuaternion(rot).add(pos);
  let eye,look,fov;
- if(camMode===0){eye=wpos(0,2.58,6.70+Math.min(1.45,speed*.018));look=wpos(0,.77,-7.1);fov=56+Math.min(8,speed*.11);}
  if(camMode===1){
    const seat=seatByCar[selected],x=[-.398,-.29843,-.312,-.363][selected];
    const y=[.97,.952,.97,.958][selected]+seat.eyeHeight/100,z=[.56,.312,.43,.465][selected]+seat.eyeBack/100;
@@ -936,13 +936,14 @@ function renderDrive(dt){
  if(camMode===2){eye=wpos(0,1.01,-.92);look=wpos(0,.94,-11.5);fov=69;}
  if(camMode===3){eye=wpos(0,.52,-2.43);look=wpos(0,.52,-12);fov=76;}
  if(camMode===0){
-   // Follow actual body rotation. Retain a small velocity bias for vision
-   // down the road, but reduce it when the tail breaks away. No stick look-ahead.
-   cameraYaw=Driver.chaseHeading(cameraYaw,yaw,car.u,car.v,dt,focusedCamera);
-   const offset=angle(yaw-cameraYaw);
-   eye.sub(pos).applyAxisAngle(upAxis,offset);
-   look.sub(pos).applyAxisAngle(upAxis,offset*.8).add(pos);
+   // Keep wheel kick and body roll on the car. Rotate around the road
+   // contact, independently of the body quaternion used in the cockpit.
+   const rig=Driver.chaseRig(yaw,car,grade,car.heave+visualLift,dt,focusedCamera&&!rewinding);
+   eye=v(0,2.57,rig.distance).applyEuler(chaseRotation.set(rig.pitch,-rig.yaw,0));
+   look=v(0,.77,-7.1).applyEuler(chaseRotation.set(rig.pitch,-rig.aim,0)).add(pos);
    camera.position.copy(pos).add(eye);
+   const dy=rig.lift-car.heave-visualLift;
+   camera.position.y+=dy;look.y+=dy;fov=rig.fov;
  }else camera.position.copy(eye);
  camera.up.set(0,1,0);if(camMode!==0)camera.up.applyQuaternion(rot);if(camMode===1)camera.up.lerp(v(0,1,0),Driver.prefs.level/100).normalize();camera.lookAt(look);camera.fov=fov;camera.updateProjectionMatrix();focusedCamera=true;
 
@@ -951,7 +952,10 @@ function renderDrive(dt){
  world.fanTime.value=gfxSettings.crowdDetail===2&&pacing.level!==2?performance.now()*.001:0;
  world.venue.update(car);world.sky.position.copy(camera.position);followSun(world,pos);updateRaceShadows(world,pos,performance.now(),pacing.level);world.vegetation.cull(camera);world.vegetation.update?.(performance.now()/1000);world.details(camera.position,gfxSettings.scenery*.01*(1-.13*pacing.level));
  NaturalLight.capture(renderer,world,raceCar,inside,camera,localReflections&&gfxSettings.textureDetail==='high'&&camMode===0,gfxSettings.reflectionHz/(1+pacing.level));
- if(inside.visible)inside.userData.capture(Math.max(12,gfxSettings.mirrorHz/(1+pacing.level)));raceCar.updateMatrixWorld(true);visualFX?.update(car,raceCar,dt,audioFX,camera,rewinding);postFX?postFX.render(world.scene,camera,gfxSettings):renderer.render(world.scene,camera);
+ if(inside.visible)inside.userData.capture(Math.max(12,gfxSettings.mirrorHz/(1+pacing.level)));
+ const sprayBudget=(pacing.level===2||quality==='low') ? .55 : 1;
+ visualFX?.update(car,raceCar,dt,audioFX,camera,rewinding,sprayBudget);
+ postFX?postFX.render(world.scene,camera,gfxSettings):renderer.render(world.scene,camera);
 }
 
 /* ---------- driving HUD ---------- */

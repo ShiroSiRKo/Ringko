@@ -2,6 +2,16 @@
 
 [首页 / Home](README.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest) · [全部版本 / All releases](https://github.com/ShiroSiRKo/Ringko/releases)
 
+## v0.57
+
+- 追尾镜头在左右换向和甩尾时平滑跟随车身。高速时视野略微变宽，加速稍微拉远镜头，制动时靠近。在「设置 → 视角」把「追尾动态视野」调到 0 可以固定广角和跟车距离。
+- 细尘、草屑和砂砾随轮胎接触的地面、速度和滑移变化。修复连续扬尘时车尾灯透过浓尘显示的问题。
+- 车辆物理沿用 v0.56。保留正式版进度和解锁条件，v0.57 圈速及分享码独立。桌面 Preview 存档仍然独立。
+
+- The chase camera follows steering reversals and slides more smoothly. The view widens slightly at speed. The camera pulls back under acceleration and moves closer under braking. Set Chase speed effect to 0 under View to lock the field of view and distance.
+- Dust, grass and gravel respond to surface contact, speed and wheel slip. Fixed tail lights showing through dense dust after repeated trips off the track.
+- Vehicle physics are unchanged from v0.56. Existing release progress and unlock requirements carry over. Lap records and codes are specific to v0.57. The desktop Preview keeps its own profile.
+
 ## v0.56
 
 - 放大 Veedol 左弯黄色防切弯路肩，保留红白路肩的可用宽度。增加局部胎胶、擦痕和北环车迷涂鸦。
