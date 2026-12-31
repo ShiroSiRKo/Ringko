@@ -121,7 +121,7 @@ const Barriers=(()=>{
   }
  }
  function keepInCourse(a,c,path){
-  const p=path.at(a.s),[left,right]=Course.driveLimits(a.s,a.inPit);
+  const p=path.at(a.s),[left,right]=Course.driveLimits(a.s,!!(a.inPit||a.pitPath));
   const heading=angle(a.yaw-p.yaw),co=Math.cos(heading),si=Math.sin(heading);
   const side=Math.sign(a.d),edge=side>0?right:left;
   const reach=c.halfWidth*Math.abs(co)+c.halfLength*Math.abs(si);

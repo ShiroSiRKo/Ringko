@@ -212,7 +212,7 @@ class RingkoPostFX {
    u.toneMappingExposure.value=oldExposure;
    u.glass.value=this.hasDepth&&camMode===1&&glassEnabled?1:0;
    if(u.glass.value){
-    u.sunEye.value.copy(trackSun()).transformDirection(camera.matrixWorldInverse);
+    if(Night.active)u.sunEye.value.set(0,0,0);else u.sunEye.value.copy(trackSun()).transformDirection(camera.matrixWorldInverse);
     u.frustum.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
    }
    this.grade.uniforms.tDiffuse.value=this.target.texture;

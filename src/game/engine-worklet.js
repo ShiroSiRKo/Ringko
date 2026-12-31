@@ -76,11 +76,11 @@ class RingkoEngine extends AudioWorkletProcessor {
       this.rightCompressor = this.makeBiquad('bandpass', 3200, 3.8);
       this.shaftAir = 0;
     } else {
-      this.carPeak1 = this.makeBiquad('peak', 251, .83, 2.8);
-      this.carPeak2 = this.makeBiquad('peak', 995, 1.02, .4);
+      this.carPeak1 = this.makeBiquad('peak', 258, .90, 1.35);
+      this.carPeak2 = this.makeBiquad('peak', 915, 1.06, 1.35);
       this.carPeak3 = this.makeBiquad('peak', 1620, 1.1, 1.6);
       this.shaftAir = 0;
-      this.chargeDuct = this.makeBiquad('bandpass', 780, 1.42);
+      this.chargeDuct = this.makeBiquad('bandpass', 835, 1.32);
       this.liftPressure = 0;
       this.intF1 = this.makeBiquad('bandpass', 520, 1.75);
       this.intF2 = this.makeBiquad('bandpass', 1460, 1.95);
@@ -118,10 +118,10 @@ class RingkoEngine extends AudioWorkletProcessor {
     if (this.accVoice) {
       const amount = this.accVoice;
       this.accEq = [
-        this.makeBiquad('peak', 300, .95, (isPorsche ? -1.9 : -1.2) * amount),
-        this.makeBiquad('peak', 730, .77, (isPorsche ? 6.6 : 3.2) * amount),
-        this.makeBiquad('peak', 1680, .89, (isPorsche ? 4.35 : 1.7) * amount),
-        this.makeBiquad('peak', 4250, .72, (isPorsche ? 3.45 : 2.15) * amount)
+        this.makeBiquad('peak', 300, .95, (isPorsche ? -1.9 : -1.85) * amount),
+        this.makeBiquad('peak', 730, .77, (isPorsche ? 6.6 : 5.55) * amount),
+        this.makeBiquad('peak', 1680, .89, (isPorsche ? 4.35 : 2.95) * amount),
+        this.makeBiquad('peak', 4250, .72, (isPorsche ? 3.45 : -2.25) * amount)
       ];
     }
     const intakeModes = isVantage ? [[1230, 1.5, 3, .84], [2100, 2, 5, .67], [3320, 1.9, 8, .33]] :
@@ -424,7 +424,7 @@ class RingkoEngine extends AudioWorkletProcessor {
       this.updateBiquad(this.turbF, this.turbBase * (.82 + .36 * blockRev), .9);
       this.updateBiquad(this.edgeF, this.edgeBase * (.86 + .28 * blockRev), .74);
       this.updateBiquad(this.cabLp, this.cabLpBase * (.74 + .24 * blockLoad + .16 * blockRev), .7);
-      this.updateBiquad(this.extLp, 8800 + 2800 * blockLoad + 1400 * blockRev, .7);
+      this.updateBiquad(this.extLp, isBMW ? 6100 + 1550 * blockLoad + 900 * blockRev : 8800 + 2800 * blockLoad + 1400 * blockRev, .7);
       this.updateBiquad(this.carPeak3,
         (isVantage ? 1140 : isAMG ? 1950 : isPorsche ? 3400 : 1500) + 520 * blockRev,
         1.15,
@@ -544,7 +544,7 @@ class RingkoEngine extends AudioWorkletProcessor {
         ? .5 + .34 * Math.sin(firingPhase) + .16 * Math.sin(firingPhase * .5 + .65)
         : .5 + .5 * Math.sin(firingPhase);
       const firePulse = .32 + .68 * pulse * pulse;
-      const breathGain = (isBMW ? .124 : isAMG ? .112 : .054) * (.28 + .72 * load) * (.48 + .52 * rev);
+      const breathGain = (isBMW ? .055 : isAMG ? .112 : .054) * (.28 + .72 * load) * (.48 + .52 * rev);
       const edge = this.stepBiquad(this.edgeF, pink * .65 + white * .35) * breathEdge * (.52 + .48 * rev);
       const breath = (this.stepBiquad(this.turbF, pink) + edge) * firePulse * breathGain;
 
@@ -571,10 +571,17 @@ class RingkoEngine extends AudioWorkletProcessor {
       } else {
         // Evenly spaced inline-six pulses, resonant plenum and a softer
         // exhaust at closed throttle. Keep firing orders tied to crank speed.
-        const pulse6 = Math.sin(firingPhase+.08*pink);
-        const charge = this.stepBiquad(this.chargeDuct, grainSum*(.72+.26*pulse6)+.055*white);
-        orderExcite = (.065*pulse6+.034*Math.sin(firingPhase*2+.7)
-          +charge*(.28+.27*rev))*(.23+.77*load)*(.45+.55*rev);
+        // Two alternating groups of three cylinders feed the twin scrolls.
+        // Couple a short blowdown pulse to the grain envelope. Avoid a steady
+        // top-end hiss masking the exhaust as boost rises.
+        const turn = this.crankPhase * 6, index = turn | 0, x = turn - index;
+        const blow = x * (1-x) * (1-x) * 6.75 - .5625;
+        const collector = blow * (index & 1 ? .88 : 1.12);
+        const charge = this.stepBiquad(this.chargeDuct, grainSum*(.76+.24*pulse)+.32*collector);
+        const pressure = (.20+.80*load)*(.48+.52*rev);
+        orderExcite = pressure*(charge*(.37+.32*rev) + collector*(.116+.105*rev)
+          + .039*Math.sin(firingPhase+.12) + .064*Math.sin(2*firingPhase+.7)
+          + rev*.049*Math.sin(3*firingPhase-.22));
       }
 
       // Smooth motorsport soft-limiter: gentle high-speed spark flutter at top-gear
@@ -603,7 +610,7 @@ class RingkoEngine extends AudioWorkletProcessor {
       // Exhaust turbulence that grows under load and decays through the
       // collector. The grain source and crank timing remain phase locked.
       const gasFlow = isAMG || isBMW ? (.35+.65*load)*(.18+.82*rev)*firePulse : 0;
-      const flux = gasFlow*(isAMG?.14:.098)*pink;
+      const flux = gasFlow*(isAMG?.14:.044)*pink;
       const satIn = grainSum * torque + breath + orderExcite + this.subLp * subBoost + flux;
 
       // Split-band asymmetric waveshaping: tight sub-bass + gritty upper-mid exhaust bite
@@ -634,7 +641,7 @@ class RingkoEngine extends AudioWorkletProcessor {
 
       // Dynamic throttle intake plenum roar
       const thrOpen = (shift > .003 && blip < .05 ? .25 : 1) * Math.pow(Math.max(.008, throttle), .78);
-      const intRaw = grainSum * .56 + pink * (.09 + .12 * rev);
+      const intRaw = isBMW ? grainSum*(.58+.13*load)+pink*(.045+.052*rev) : grainSum * .56 + pink * (.09 + .12 * rev);
       const intBody = this.stepBiquad(this.intF1, intRaw) * (isAMG ? 0.34 : isPorsche ? 0.58 : 0.40)
                     + this.stepBiquad(this.intF2, intRaw) * (isAMG ? .28 + .20 * amgHigh : isPorsche ? .82 : .26);
       const duct = this.stepBiquad(this.ductDelay, intRaw);
@@ -740,10 +747,10 @@ class RingkoEngine extends AudioWorkletProcessor {
         const turboHz = 1730 + 1730 * this.shaftAir + 480 * rev;
         this.turboPhase += 2 * Math.PI * turboHz / sampleRate;
         if (this.turboPhase > 2 * Math.PI) this.turboPhase -= 2 * Math.PI;
-        const spoolRaw = white * .59 + pink * .67 + Math.sin(this.turboPhase) * .018;
+        const spoolRaw = white * .38 + pink * .64 + Math.sin(this.turboPhase) * .041;
         const spoolRes = this.stepBiquad(this.turboF, spoolRaw);
         const spoolGain = Math.pow(Math.min(1, this.shaftAir), 1.18) *
-          (.070 + .109 * throttle + .065 * this.loadAir);
+          (.037 + .047 * throttle + .031 * this.loadAir);
 
         this.bovPhase += 2 * Math.PI * (14 + 15*this.shaftAir) / sampleRate;
         if (this.bovPhase > 2 * Math.PI) this.bovPhase -= 2 * Math.PI;
@@ -751,7 +758,7 @@ class RingkoEngine extends AudioWorkletProcessor {
         const bovRaw = this.stepBiquad(this.bovF, pink * 1.12 + white * .18);
         const release = Math.min(1, lift + (shift>.004 && blip<.05 ? .65 : 0)) * this.shaftAir;
         this.liftPressure += (release-this.liftPressure)*(release>this.liftPressure?.012:airRelease*2.7);
-        const bovGain = .62 * this.liftPressure * (.47+.53*gate);
+        const bovGain = .43 * this.liftPressure * (.47+.53*gate);
         turboOut = (spoolRes * spoolGain + bovRaw * bovGain) * camTurbo;
       }
 
@@ -845,7 +852,7 @@ class RingkoEngine extends AudioWorkletProcessor {
       this.dcInR = rawR; this.dcOutR = dcR;
 
       // Match the in-game bus separately from equal-loudness A/B exports.
-      const trim = isVantage ? .79 : isBMW ? .935 : isAMG ? .91 : 1;
+      const trim = isVantage ? .79 : isBMW ? .928 : isAMG ? .91 : 1;
       outL[i] = Math.tanh(dcL * .92) * trim;
       outR[i] = Math.tanh(dcR * .92) * trim;
     }

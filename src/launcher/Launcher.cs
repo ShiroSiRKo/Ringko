@@ -8,7 +8,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("Ringko: Green Hell")]
 [assembly: AssemblyProduct("Ringko: Green Hell — Nürburgring Time Trial")]
 [assembly: AssemblyDescription("Ringko: Green Hell — Nürburgring Time Trial")]
-[assembly: AssemblyVersion("0.57.0.0")]
+[assembly: AssemblyVersion("0.67.0.0")]
 class GameWindow : Form {
     WebView2 view = new WebView2();
     FormBorderStyle oldStyle;
@@ -58,7 +58,7 @@ class GameWindow : Form {
     GameWindow(){
         cutoff.Tick+=delegate{StopMotor();};Deactivate+=delegate{StopMotor();};FormClosing+=delegate{StopMotor();};
         game=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"game");
-        Text="Ringko: Green Hell · v0.57 · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
+        Text="Ringko: Green Hell · v0.67 · 纽伯格林单人计时"; BackColor=Color.FromArgb(11,13,12);
         ClientSize=new Size(1366,768); MinimumSize=new Size(820,550);
         StartPosition=FormStartPosition.CenterScreen;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);

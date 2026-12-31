@@ -2,6 +2,34 @@
 
 [首页 / Home](README.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest) · [全部版本 / All releases](https://github.com/ShiroSiRKo/Ringko/releases)
 
+## v0.67
+
+### 从 v0.57 升级
+
+从 v0.57 升级时，请先退出旧版，再将完整压缩包解压到新文件夹。桌面版会沿用原存档。经典模式保留 v0.57 的圈速，PRO 单独统计个人最佳。可导入 v0.57 圈速码，分享带昼夜信息的新码时请双方都使用 v0.67。
+
+- **两种驾驶物理**　在大厅选「经典」可以继续用 v0.57 的操控和圈速。选择 **PRO** 后，四轮悬挂分别响应路面和路肩，胎温、胎压和磨耗会改变抓地力。左下角轮胎图用颜色表示温度，填充高度表示剩余状态。电控方框显示各项辅助的介入程度。
+- **按车调校**　在 PRO 大厅按 **F4**，从「灵活」或「贴地」开始，调整胎压、悬挂、外倾角和束角。可选冷胎或正常胎温起步。支持新建、另存、改名和分享，导入同车型调校码会创建新方案。
+- **夜间驾驶**　在大厅选择白天或黑夜。夜间车灯自动开启，维修区和观众区有独立照明，扬尘会被灯光照亮。夜间气温和路温更低，轮胎散热也会变化。
+- **手柄改键**　在「设置 → 控制」自定义 10 项驾驶操作。可用按键、扳机和摇杆方向，支持冲突交换、实时输入显示及键盘和手柄分别重置。按 **F1** 查看当前键位。
+- **进站服务**　自行驶过入口引导段。越过 60 km/h 限速线后，车辆自动调整至 59 km/h 并驶向车位。进站途中即可按 Enter 或手柄 A 确认，换上四条 20°C 冷胎。驶过出口限速线后恢复驾驶。
+- **圈速与对照**　经典和 PRO 共用圈速页，支持按车和模式筛选、跨模式选择 HUD 比较圈和分段范围。个人最佳按模式分别统计。太阳和月牙表示昼夜，灰白路肩表示出界，双箭头和扫描线表示回溯。旧记录没有时段时显示横线。
+- **设置与存档**　可以恢复当前页或全部设置，保留车辆调校、圈速、选车和解锁进度。删除调校和圈速前需确认。「清空列表」只删除当前筛选出的记录。
+- **镜头、音效与赛道**　调整后追镜头的距离和动态视野，减弱 BMW M4 GT3 的高频气流噪声，突出加速时的引擎声。修正维修区入口附近观众站入行车通道的问题。
+
+### Upgrading from v0.57
+
+Close v0.57 and extract the full ZIP into a new folder. The desktop build reuses your profile. Classic keeps your v0.57 laps, and PRO tracks its own personal bests. You can import v0.57 lap codes. Both players need v0.67 to exchange the new codes with day or night information.
+
+- **Two handling modes**　Choose Classic to keep v0.57 handling and lap history. In **PRO**, each wheel responds to bumps and kerbs. Tyre temperature, pressure and wear affect grip. On the lower-left display, colour indicates temperature and fill height shows remaining tyre life. The assist indicators show how much each system intervenes.
+- **Per-car setups**　Press **F4** in the PRO garage to start with Agile or Stable. Adjust tyre pressures, suspension, camber and toe, then choose warm or cold tyres. Create, duplicate, rename and share setups. Import a code for the same car to create a new setup.
+- **Night driving**　Choose Day or Night in the garage. Headlights come on automatically at night. Trackside lighting picks out the pits, spectator areas and airborne dust. Cooler air and asphalt change how tyres lose heat.
+- **Gamepad bindings**　Remap ten driving actions in **Settings → Controls** using buttons, triggers or stick directions. Preview inputs, swap conflicting bindings and reset the keyboard or gamepad independently. **F1** shows your current controls.
+- **Pit service**　Drive the approach yourself. After the 60 km/h line the car targets 59 km/h and heads to its stall. Confirm with Enter or gamepad A while rolling or after stopping. Leave on four fresh 20°C tyres and take over at the exit speed limit line.
+- **Lap comparisons**　Filter a shared list by car or mode, then pick a HUD reference and sector comparison set across Classic and PRO. Personal bests stay separate. A sun or crescent shows the session, grey stripes mark track limits and double arrows with scan lines mark rewinds. Older laps without a session show a dash.
+- **Settings and saves**　Reset a page or all settings while keeping setups, lap history, selected car and unlocks. Deleting setups or laps requires confirmation. Clear list affects only the filtered rows.
+- **Camera, sound and circuit**　Revised chase distance and dynamic field of view. Reduced high-frequency airflow noise on the BMW M4 GT3 to bring out the engine under load. Moved spectators clear of the pit entrance.
+
 ## v0.57
 
 - 追尾镜头在左右换向和甩尾时平滑跟随车身。高速时视野略微变宽，加速稍微拉远镜头，制动时靠近。在「设置 → 视角」把「追尾动态视野」调到 0 可以固定广角和跟车距离。

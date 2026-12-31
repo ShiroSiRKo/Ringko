@@ -20,6 +20,7 @@ function roadsidePlants(scene){
  // under them instead of half of them reading as black slivers.
  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  const windShaders=[];material.customProgramCacheKey=()=>'roadside-grass-wind-v38';
+ material.addEventListener('dispose',()=>{windShaders.length=0});
  material.onBeforeCompile=shader=>{
   shader.uniforms.windTime={value:0};windShaders.push(shader);
   shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -125,6 +126,7 @@ function roadsidePlants(scene){
   // Half of every dome faces away from the sun; without a fill the shrub reads
   // as a black blob against the lit turf.
   material.emissiveMap=material.map;material.emissive=new T.Color(.32,.48,.24);material.emissiveIntensity=.15;
+  scene.userData.onShrub66?.(material);
   const shapes=[shrubGeometry(4177,196,.47,.80),shrubGeometry(9203,170,.40,.92),shrubGeometry(3319,158,.54,.60)];
   shapes.forEach((geo,i)=>{for(const g of groups.values())batch(geo,material,g.bush.filter((_,j)=>j%shapes.length===i),330);});
  }).catch(err=>console.warn('Verge shrub:',err.message));

@@ -10,8 +10,15 @@ function createDriver(){
    const n=Number(getPref('driver-'+k,d));prefs[k]=Number.isFinite(n)?clamp(n,lo,hi):d;
  }
  prefs.override=getPref('driver-override',true)!==false;
+ const optionKeys=view=>view?['stabilize','motion','level']:['dead','curve','filter','strength'];
+ function reset(view){
+   for(const key of optionKeys(view)){
+     prefs[key]=ranges[key][2];save('driver-'+key,prefs[key]);
+   }
+   if(!view){prefs.override=true;save('driver-override',true);stop()}
+ }
  function options(p,view){
-  for(const k of view?['stabilize','motion','level']:['dead','curve','filter','strength']){
+  for(const k of optionKeys(view)){
     const [lo,hi,d,zh,en]=ranges[k],label=()=>k==='curve'?(prefs[k]/100).toFixed(2):prefs[k]+'%';
     const o=el('em',{text:label()});
     p.append(setrow(L(zh,en),slider(lo,hi,prefs[k],v=>{prefs[k]=v;save('driver-'+k,v);o.textContent=label();if(k==='strength'&&!v)stop()}),o));
@@ -47,8 +54,8 @@ function createDriver(){
   const kerb=a.kerbShock*(.34+.6*Hz(Math.min(12,Math.abs(a.u)*.28)));
   const knock=Math.max(now<until?pulse:0,a.hit?clamp(a.barrierStrength,0,1):0,a.bottomTimer>.135?.8:0);
   const scale=prefs.strength/100;
-  const lo=clamp(Math.max(knock,road+kerb+slip+cut,a.gas*.085*speed+Math.abs(a.ax)*.006),0,1)*scale;
-  const hi=clamp(Math.max(shift,brake,knock*.7,road*.7+kerb+(a.frontPush||0)*.29+cut),0,1)*scale;
+  const lo=clamp(Math.max(a.lab?.landing||0,knock,road+kerb+slip+cut+(a.lab?.slide||0)*.33,a.gas*.085*speed+Math.abs(a.ax)*.006),0,1)*scale;
+  const hi=clamp(Math.max(shift,brake,knock*.7,(a.lab?.catchPulse||0)*.54,road*.7+kerb+speed*(a.lab?.texture||0)*.48+(a.frontPush||0)*.29+cut),0,1)*scale;
   const motor=pad.vibrationActuator;
   if(!motor?.playEffect||failed){bridge(lo,hi);return}
   try{motor.playEffect('dual-rumble',{duration:80,strongMagnitude:lo,weakMagnitude:hi}).catch(e=>{if(e.name==='NotSupportedError')failed=true})}catch{failed=true}
@@ -63,18 +70,18 @@ function createDriver(){
    const w=prefs.stabilize*.01;
    const t=clamp((u-3)/10,0,1);
    const slip=Math.atan2(v,Math.max(5,u))*t*t*(3-2*t);
-   const bias=.54*w*.36*Math.tanh(slip/.36);
+   const bias=.63*w*.36*Math.tanh(slip/.36);
    const turn=wrap(yaw-orbit.last);
    if(!focused||!w||Math.abs(turn)>1.1){
      orbit.lag=0;orbit.last=yaw;orbit.bias=bias;
      return yaw;
    }
    if(dt<=0)return current;
-   const x=dt/(.102*w),k=-Math.expm1(-x);
+   const x=dt/(.119*w),k=-Math.expm1(-x);
    // lag = difference between filtered heading and the unwrapped body yaw.
    orbit.lag=bias+(orbit.lag-orbit.bias)*(1-k)-(turn+bias-orbit.bias)*k/x;
    orbit.bias=bias;orbit.last=yaw;
-   const limit=.265*w;
+   const limit=.298*w;
    return yaw+limit*Math.tanh(orbit.lag/limit);
  }
  function chaseRig(yaw,car,grade,lift,dt,focused){
@@ -87,13 +94,13 @@ function createDriver(){
    // Acceleration is already low-pass filtered by the chassis. Suppress
    // stationary rumble, shift impulses and the apparent decel during a spin.
    const push=Math.tanh(car.ax/9)*clamp(car.u/12,0,1)*clamp(1-Math.abs(car.v)/(speed+1),0,1);
-   o.dolly=approach(o.dolly,push,.18);
+   o.dolly=approach(o.dolly,push,.191);
    o.pitch=approach(o.pitch,grade-car.pitch*.28,.064);
    o.lift=approach(o.lift,lift,.074);
-   o.fov=60+amount*(-5+13.2*(.42*t+.58*fast));
-   o.distance=7.05+amount*(-.47+.94*t+.29*o.dolly);
-   o.aim=yaw-.50*wrap(yaw-o.yaw);
+   o.fov=60+amount*(-5.19+18.08*(.467*t+.533*fast));
+   o.distance=7.25+amount*(-.494+1.242*t+.541*o.dolly);
+   o.aim=yaw-.41*wrap(yaw-o.yaw);
    return o;
  }
- return {options,stick,prefs,connect,stop,rumble,chaseHeading,chaseRig};
+ return {options,reset,stick,prefs,connect,stop,rumble,chaseHeading,chaseRig};
 }
