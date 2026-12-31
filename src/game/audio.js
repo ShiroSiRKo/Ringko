@@ -56,11 +56,12 @@ const ENGINE_ORDERS={
   air:[1230,1180,.072],gear:[.985,12.9,.0066],level:.94
  },
  '1':{
-  exhaust:[[2,.27],[3,.84],[4,.22],[5,.17],[6,1],[8,.14],[9,.16],[12,.22],[15,.09],[18,.10]],
+  exhaust:[[2,.27],[3,.84],[4,.22],[5,.17],[6,1],[8,.14],[9,.21],[12,.43],[15,.14],[18,.28],[24,.12]],
   intake:[[6,.47],[9,.15],[12,.57],[15,.23],[18,.72],[21,.19],[24,.37],[30,.13]],
-  air:[940,960,.065],gear:[.91,11.6,.0061],level:.97
+  air:[850,790,.034],gear:[.91,11.6,.0061],level:.97
  }
 };
+
 
 class RaceAudio {
  constructor(){this.volume=.45;this.generation=0;this.barrierEvent=0;this.muted=true;this.rewindMuted=false;this.paramCache=new WeakMap();this.fallbackConnected=true;}
@@ -424,6 +425,7 @@ class RaceAudio {
    p.setValueAtTime(x,t);
   };
   const speed=Math.abs(a.u),fast=clamp(speed/83,0,1),cockpit=cam===1;
+  
   const gear=clamp(a.gear,1,c.ratios.length),brake=a.brake||0;
   const throttle=clamp(a.gas*(1-.65*(a.tcCut||0)),0,1);
   const falling=Math.max(0,this.lastGas-throttle);
@@ -442,7 +444,7 @@ class RaceAudio {
   if(p){
    let wallL=30,wallR=30;
    if(typeof Course!=='undefined'&&typeof Course.driveLimits==='function'){
-    const [limL,limR]=Course.driveLimits(a.s,!!a.inPit);
+    const [limL,limR]=Course.driveLimits(a.s,!!(a.inPit||a.pitPath));
     const hw=c.halfWidth||1;
     wallL=clamp(limL+a.d-hw,.4,55);
     wallR=clamp(limR-a.d-hw,.4,55);
@@ -470,7 +472,7 @@ class RaceAudio {
    set(this.whine.frequency,130+speed*meshScale*19,.047);
    set(this.gearNoise.gain,a.gear>0?fast*(cockpit?.007:.002)*cut:0,.043);
    set(this.turbo.f.frequency,1500+1760*this.boost+410*rev,.05);
-   set(this.turbo.g.gain,c.no==='88'?.060*this.boost+.113*this.release:c.no==='1'?.075*this.boost+.09*this.release:0,.045);
+   set(this.turbo.g.gain,c.no==='88'?.060*this.boost+.113*this.release:c.no==='1'?.032*this.boost+.060*this.release:0,.045);
   }
   if(this.rewindMuted!==rew){this.rewindMuted=rew;this.refreshMaster();}
   const pavement=clamp(1-a.grassFraction-a.gravelFraction,0,1);
@@ -487,7 +489,7 @@ class RaceAudio {
   set(this.wind.g.gain,fast*fast*[.15,.098,.20,.24][cam]*buffet,.085);
   set(this.wind.f.frequency,[850,430,1200,1560][cam]+fast*175,.09);
   const windTop=fast**2.5*[.057,.018,.075,.090][cam]*buffet,spread=[.52,.72,.58,.68][cam];
-  set(this.windEdge.g.gain,windTop*(1-spread),.09);
+  set(this.windEdge.g.gain,windTop*(1-spread)*(c.no==='1'?.72:1),.09);
   set(this.windEdge.f.frequency,1140+fast*840,.10);
   this.sideAir.forEach(({f,g,p},i)=>{
    const yawBias=1+(i===0?-1:1)*latPan*.18;

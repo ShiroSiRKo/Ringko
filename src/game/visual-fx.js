@@ -92,7 +92,7 @@ class RingkoVisualFX {
    // The world-space dust pool has one shared sorting centre. It can still
    // be on the last gravel trap. Composite after transparent rear lenses,
    // retaining depth testing against the body, terrain and other solids.
-   if(name==='dust')kind.mesh.renderOrder=4;
+   if(name==='dust'){kind.mesh.renderOrder=4;kind.mesh.userData.dust67=true}
    kind.cursor=0;scene.add(kind.mesh);
   }
   this.pools=Object.values(this.kinds);

@@ -120,6 +120,39 @@ function makePitFacade(){
  const material=new THREE.MeshStandardMaterial({map:tx,...facadeRelief(canvas),roughness:1,metalness:.06,side:THREE.DoubleSide});
  material.normalScale.set(.20,.20);return material;
 }
+// During scene construction keep crowd feet, flags and camps outside
+// the full pit corridor, even where it leaves the primary road.
+function pitClearance67(C){
+ const cells=new Map(),key=(x,z)=>Math.floor(x/32)*65536+Math.floor(z/32);
+ const pts=C.pit.pts;
+ for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z;
+   const e={a,dx,dz,len2:dx*dx+dz*dz};
+   const k=key((a.x+b.x)*.5,(a.z+b.z)*.5);
+   if(!cells.has(k))cells.set(k,[]);
+   cells.get(k).push(e);
+ }
+ return (x,z,clearance)=>{
+   const k=key(x,z);
+   let dist=32*32,s=-1;
+   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+     const nearby=cells.get(k+i*65536+j);
+     if(!nearby)continue;
+     for(const e of nearby){
+       const px=x-e.a.x,pz=z-e.a.z;
+       const t=Math.max(0,Math.min(1,(px*e.dx+pz*e.dz)/e.len2));
+       const dd=(px-e.dx*t)**2+(pz-e.dz*t)**2;
+       if(dd<dist){dist=dd;s=e.a.s+t*C.pit.step}
+     }
+   }
+   if(s<0)return false;
+   const p=C.pit.at(s),d=(x-p.x)*p.tz-(z-p.z)*p.tx;
+   const limits=C.driveLimits(s,true);
+   const edge=Math.max(p.w,limits[d<0?0:1])+Math.max(2.15,clearance);
+   return dist<edge*edge;
+ };
+}
+
 async function makeWorld(progress){
  const T=THREE,s=new T.Scene();illumination(s);s.fog=new T.Fog(0xb3c5d7,9,1460);drawEifelHills(s);
  const bytes=Uint8Array.from(atob(SKY_HDR),ch=>ch.charCodeAt(0));
@@ -242,6 +275,7 @@ async function makeWorld(progress){
  }
  const railAlong=[0,0];
  const railSection=[[.23,.013],[.275,-.042],[.34,.032],[.403,-.046],[.471,.034],[.54,-.041],[.575,.012]];
+ s.userData.lights66={stands:[],tents:[],reflectors:[]};
  const railProfiles=new Map([road,pit].map(path=>[path,[-1,1].map(side=>{
   const d=i=>{
    const p=path.pts[i];
@@ -443,6 +477,8 @@ async function makeWorld(progress){
       const h=fence?top+1.92:top,along=railAlong[side<0?0:1];
       const profile=railProfiles.get(path)[side<0?0:1],vertical=f=>profile.height(i,f);
       const frame=railFrame(p,q,max,MAX,vertical);
+       if(!concrete&&!cover&&!tyres&&dale>4100&&dale<24840&&Math.floor(dale/42)!==Math.floor((dale+road.step)/42))
+         s.userData.lights66.reflectors.push(frame(.46,-side*.115,top-.11));
       const a=-side*.045;
       const colour=(Math.floor(dale/4.99)%2)?0xad4236:0xdcd8cd;
       if(cover){
@@ -567,6 +603,7 @@ async function makeWorld(progress){
    if(covered){
     const roof=(bay,t,drop=0)=>{const point=section(bay,t,0);point[1]=section(bay,1,main?5.7:3.2)[1]-(main?1.9:.75)*t-drop;return point;};
     if(main)stadium.mainBay(j,a,b,roof,section);
+     if(j%(main?2:4)===1)s.userData.lights66.stands.push([roof(a,main?-.225:.045,.71),section(a,.45,0),main]);
     quad('standRoof',roof(a,-.08),roof(b,-.08),roof(b,1.04),roof(a,1.04),0xa6b0b1);
     quad('standRoof',roof(a,-.08,.34),roof(b,-.08,.34),roof(b,1.04,.34),roof(a,1.04,.34),0x596267);
     const lip=roof(a,-.08),end=roof(b,-.08);
@@ -942,7 +979,9 @@ async function makeWorld(progress){
  }
  seed=savedForestSeed;
  // Older crowd and camper coordinates predate the surveyed barriers.
+ const inPitCorridor=pitClearance67(Course);
  function insideRunoff(x,z,clearance){
+   if(inPitCorridor(x,z,clearance))return true;
    const hit=Course.projectRoad(x,z);
    if(!hit)return false;
    const side=hit.d<0?-1:1;
@@ -1031,6 +1070,7 @@ async function makeWorld(progress){
     const hs=corners.map(v=>v[1]);
     if(!hs.every(Number.isFinite)||Math.max(...hs)-Math.min(...hs)>1.05)continue;
     const top=Math.max(...hs)+1.89,color=campColors[Math.floor(rnd()*campColors.length)];
+    s.userData.lights66.tents.push([x,top,-z,w,yaw,st]);
     item('campCanopy',roof,color,[x,top,-z],[w,w,w],yaw);
     for(const [xx,y,zz] of corners)item('campLeg',cube,0x929899,[xx,(y+top)*.5,-zz],[.044,top-y,.044]);
     // Pack normal-sized furniture under the existing tents. Each leg
