@@ -1,5 +1,5 @@
 const RaceModels=(()=>{
- const ids=['amg','porsche','bmw','vantage'], registry=new Map();
+ const ids=['amg','porsche','bmw','vantage','mb111'], registry=new Map();
  // The donors ship a plain dielectric paint. Metallic paint needs the physical
  // shading model, so the maps and switches are carried across by hand rather
  // than through Material.copy, which assumes the source already has them.
@@ -17,12 +17,13 @@ const RaceModels=(()=>{
  }
  function bindBrakeLens(o,amount,index){
   const source=o.material,material=source.clone(),base=source.onBeforeCompile;
+  if(o.userData.centerStop)material.emissive.setScalar(0);
   const program=source.customProgramCacheKey()+'-brake-lens22-'+index;
   material.customProgramCacheKey=()=>program;
   material.onBeforeCompile=(shader,renderer)=>{
    base.call(material,shader,renderer);
    shader.uniforms.brakeLight=amount;
-   if(index===1){
+   if(index===1||ids[index]==='mb111'){
     shader.fragmentShader='uniform float brakeLight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(2.25,.044,.004)*brakeLight;');return;
    }
    shader.vertexShader='attribute vec3 lensCoord;varying vec3 lensP;\n'+shader.vertexShader
@@ -55,16 +56,30 @@ const RaceModels=(()=>{
   o.material=material;
   return material;
  }
+ function loadSpecialBank(id){
+   const code=id==='vantage'?'88':'111';
+   if(ENGINE_BANKS[code])return Promise.resolve();
+   return new Promise((resolve,reject)=>{
+     const tag=document.createElement('script');
+     tag.src=id+'-bank.js?v=068e';
+     tag.onload=tag.onerror=()=>{
+       tag.remove();
+       if(ENGINE_BANKS[code])resolve();else reject(Error('Missing engine bank #'+code));
+     };
+     document.head.append(tag);
+   });
+ }
+
  function load(index){
   const id=ids[index];
   if(registry.has(id))return registry.get(id).promise;
   let resolve,reject;
   const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
-  const entry={promise,resolve,reject};registry.set(id,entry);
+  const entry={promise:(id==='mb111'||id==='vantage')?Promise.all([promise,loadSpecialBank(id)]).then(([m])=>m).catch(err=>{registry.delete(id);throw err}):promise,resolve,reject};registry.set(id,entry);
   const script=document.createElement('script');script.src='models/'+id+'.js?v=013';
   script.onerror=()=>{registry.delete(id);reject(Error('无法读取车型资源 '+id));};
   script.onload=()=>script.remove();document.head.append(script);
-  return promise;
+  return entry.promise;
  }
  function porscheSteering(part){
   // The donor combines the wheel, dash and other cabin trim in one primitive.
@@ -154,7 +169,58 @@ const RaceModels=(()=>{
   N24Tyres.apply(group,3);
   return group;
  }
+// R6W is in metres, nose +Z. Attach authored wheel pivots and separate calipers.
+function prepareMB111(scene,car){
+ const T=THREE,group=new T.Group(),basis=new T.Group();
+ function part(name){
+   const node=scene.getObjectByName(name);
+   if(!node)throw Error('MB111 R6W missing '+name);
+   return node;
+ }
+ const ends=['LF','LR','RF','RR'],wheels=ends.map(k=>part('WHEEL_'+k)),susp=ends.map(k=>part('SUSP_'+k));
+ const steering=part('STEER_HR'),bounds=o=>new T.Box3().setFromObject(o,true);
+ const center=o=>o.getWorldPosition(new T.Vector3());
+ scene.rotation.y+=Math.PI;
+ basis.add(scene);group.add(basis);group.updateMatrixWorld(true);
+ const mid=(a,b)=>center(wheels[a]).lerp(center(wheels[b]),.5);
+ const wb=mid(1,3).z-mid(0,2).z;
+ const height=i=>bounds(wheels[i]).min.y;
+ basis.rotation.x=-Math.atan((height(0)+height(2)-height(1)-height(3))/(2*wb));
+ basis.scale.setScalar(car.wb/wb);group.updateMatrixWorld(true);
+ basis.position.z=-(mid(1,3).z+mid(0,2).z)/2;
+ basis.position.y=-Math.min(...wheels.map((_,i)=>height(i)));
+ group.updateMatrixWorld(true);
+ for(const [i,wheel] of wheels.entries()){
+   const axle=new T.Group(),upright=new T.Group();
+   axle.name='axle_'+i;upright.name='upright_'+i;
+   axle.position.copy(center(wheel));upright.position.copy(axle.position);
+   group.add(axle,upright);axle.attach(wheel);upright.attach(susp[i]);
+ }
+ const hub=new T.Group();hub.name='steeringHub';group.add(hub);
+ hub.position.copy(center(steering));hub.attach(steering);
+ part('CINTURE_OFF').visible=false;
+ group.traverse(o=>{
+   if(!o.isMesh)return;
+   const m=o.material;
+   if(m.map)m.map.anisotropy=/MB111|Decals|RIM/i.test(m.name)?8:4;
+   o.castShadow=!m.transparent&&!/HD lettering/.test(m.name);o.receiveShadow=true;
+   if(m.transparent)m.depthWrite=false;
+   if(/MB111 HD|MB111 •/.test(m.name)){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1}
+   if(o.name==='B0'||o.name==='B1'){
+     o.userData.brakeLens=true;
+     if(o.name==='B0')o.userData.centerStop=true;
+   }
+   if(o.name==='LDAY'||o.name==='F0'){
+     o.userData.mbLamp=true;o.material=m.clone();o.material.emissive.setRGB(.85,.92,1.05);
+   }
+ });
+ group.updateMatrixWorld(true);
+ return group;
+}
+
+
  function prepare(scene,index){
+  if(ids[index]==='mb111')return prepareMB111(scene,CARS[index]);
   if(ids[index]==='vantage')return prepareVantage(scene,CARS[index]);
   const T=THREE,group=new T.Group(),basis=new T.Group();
   const names=index===1?['FL','RL','FR','RR']:['WHEEL_LF','WHEEL_LR','WHEEL_RF','WHEEL_RR'];
@@ -261,7 +327,7 @@ const RaceModels=(()=>{
   try{
    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
    const loader=new RaceGLTFLoader().setMeshoptDecoder(RaceMeshopt);
-   loader.parseAsync(bytes.buffer,'').then(async file=>{if(id!=='vantage')await N24.prepare(ids.indexOf(id));item.model=prepare(file.scene,ids.indexOf(id));item.resolve(item.model);}).catch(item.reject);
+   loader.parseAsync(bytes.buffer,'').then(async file=>{if(id!=='vantage'&&id!=='mb111')await N24.prepare(ids.indexOf(id));item.model=prepare(file.scene,ids.indexOf(id));item.resolve(item.model);}).catch(item.reject);
   }catch(e){item.reject(e);}
  }
  function instance(i){
@@ -270,7 +336,7 @@ const RaceModels=(()=>{
   car.userData.wheels=Array.from({length:4},(_,j)=>car.getObjectByName('axle_'+j));
   for(const [j,o] of car.userData.wheels.entries()){
    o.userData.restHeight=o.position.y;
-   if(ids[i]==='vantage')o.userData.upright=car.getObjectByName('upright_'+j);
+   if(ids[i]==='vantage'||ids[i]==='mb111')o.userData.upright=car.getObjectByName('upright_'+j);
   }
   const brakeLight={value:0},instanceMaterials=[],cabinMats=[];
   car.userData.brakeLight=brakeLight;

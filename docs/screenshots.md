@@ -1,8 +1,14 @@
-# Ringko · Green Hell　/　v0.67
+# Ringko · Green Hell　/　v0.68
 
 [返回首页 / Home](../README.md) · [English guide](../README.en.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest)
 
 点击图片放大查看。 · Select a screenshot to enlarge it.
+
+## v0.68 · 主题赛车 / Featured GT3 cars
+
+| **`#88`** Grass Wonder · Aston Martin Vantage GT3 | **`#111`** Mihono Bourbon · Audi R8 LMS GT3 Evo II |
+| --- | --- |
+| [![Vantage GT3 · GW88 R4](screenshots/v068-88.jpg)](screenshots/v068-88.jpg) | [![R8 LMS GT3 Evo II · MB111 R6W](screenshots/v068-111.jpg)](screenshots/v068-111.jpg) |
 
 ## v0.67
 

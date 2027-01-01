@@ -4,27 +4,31 @@
 
 # Ringko · Green Hell
 
-**v0.67**　·　Windows x64　·　单人离线计时 / Offline time trial　·　中文 / English
+**v0.68**　·　Windows x64　·　单人离线计时 / Offline time trial　·　中文 / English
 
 选一辆 GT3，从维修区驶出，或飞驰过线直接计时。沿着纽博格林 GP 赛道驶入北环，在 **25.378 km** 的一圈里追逐个人最佳。朋友比你快了两秒？交换圈速码，把对方的成绩放到驾驶界面上，看看差距出在九段中的哪一段。
 
 Pick a GT3 and head out of the pits, or take a flying start. Chase your personal best over **25.378 km** from the Nürburgring GP circuit to the Nordschleife. A friend beat you by two seconds? Trade lap codes and put their time on your HUD to see which of the nine sectors made the difference.
 
-**从 v0.57 升级**　在大厅选「经典」可沿用原有操控和圈速，选 **PRO** 可调校四轮悬挂和轮胎。两种模式都能跑夜赛、自动进站、重设手柄键位，也可以互选比较圈。个人最佳分别统计。
+**从 v0.67 升级**　新增美浦波旁 `#111` Audi R8 LMS GT3 Evo II，重制草上飞 `#88` Aston Martin Vantage GT3 的声浪。座舱显示累计差值，圈速表支持同模式、同时段跨车比较。
 
-**New since v0.57**　Keep your handling and lap history in Classic, or tune the suspension and tyres in **PRO**. Both modes support night driving, automatic pit service, custom gamepad bindings and shared lap references. Personal bests stay separate.
+**从 v0.57 直接升级**　除两辆主题车和计时更新外，还可体验 PRO 四轮悬挂与轮胎调校、夜赛、自动进站和手柄改键。经典保留原有操控和圈速。[查看两条升级说明](CHANGELOG.md#v068)
+
+**New since v0.67**　Meet the `#111` Mihono Bourbon Audi R8 LMS GT3 Evo II and hear the revised `#88` Grass Wonder Aston Martin Vantage GT3. The cockpit now shows cumulative splits. Gap to best compares cars within the same mode and time of day.
+
+**Directly from v0.57**　Get both featured cars and the timing updates, plus PRO suspension and tyre setups, night racing, automatic pit service and gamepad remapping. Classic keeps your handling and lap history. [Compare upgrades](CHANGELOG.md#v068)
 
 ## 实机截图 · Screenshots
 
 [![夜间主直道 · Main straight at night](docs/screenshots/v067-paddock.jpg)](docs/screenshots/v067-paddock.jpg)
 
-| 车库 · Garage | 进站调校 · Pit service |
+| **`#88`** Grass Wonder · Aston Martin Vantage GT3 | **`#111`** Mihono Bourbon · Audi R8 LMS GT3 Evo II |
 | --- | --- |
-| [![Garage](docs/screenshots/v067-lobby.jpg)](docs/screenshots/v067-lobby.jpg) | [![Pit service](docs/screenshots/v067-entry.jpg)](docs/screenshots/v067-entry.jpg) |
+| [![Vantage GT3 · GW88 R4](docs/screenshots/v068-88.jpg)](docs/screenshots/v068-88.jpg) | [![R8 LMS GT3 Evo II · MB111 R6W](docs/screenshots/v068-111.jpg)](docs/screenshots/v068-111.jpg) |
 
 **[查看全部截图 · View all screenshots →](docs/screenshots.md)**
 
-## 驾驶与调校 · Driving in v0.67
+## 驾驶与调校 · Driving in v0.68
 
 - 在 PRO 大厅按 **F4**，可从「灵活」或「贴地」开始调校。可调整胎压、悬挂、外倾角和束角，选择起步胎温。新建以「灵活」为起点，导入同车型调校码会生成独立方案。<br>Press **F4** in the PRO garage. Try Agile or Stable, then adjust pressures, suspension, camber, toe and starting tyre temperature. New setups start from Agile. Importing a code for the same car creates a separate setup.
 - PRO 左下角显示四条轮胎的胎压、温度和状态，颜色表示温度，填充高度表示剩余寿命。夜间气温和路温较低，轮胎散热会随之变化。<br>In PRO, the lower-left panel shows pressure, temperature and condition for each tyre. Colour shows temperature and fill height shows remaining life. Night air and asphalt are cooler, affecting tyre cooling.
@@ -38,10 +42,10 @@ Pick a GT3 and head out of the pits, or take a flying start. Chase your personal
 2. 右键压缩包，选择「全部解压」。让 `Ringko.exe` 和 `game` 文件夹留在一起，双击 `Ringko.exe`。<br>Right-click the ZIP and choose **Extract All**. Keep `Ringko.exe` next to the `game` folder and double-click it.
 3. 第一次建议选 **飞驰起步 + 自动换挡**。正向通过起终点线就开始计时。想从维修区出发，可以选择「维修区出站」，限速 60 km/h，按顺序通过检查点，完成出站圈再计时。<br>Try **Flying start** with the automatic gearbox. Cross the line in the race direction to start timing. If you start from the **Pit lane**, observe the 60 km/h limit and pass the checkpoints in order on your out lap.
 
-| 运行条件 / Requirements | v0.67 玩家包 / Windows build |
+| 运行条件 / Requirements | v0.68 玩家包 / Windows build |
 | --- | --- |
 | 系统 / System | Windows x64 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) |
-| 空间 / Storage | 下载约 237 MiB，解压后约 343 MiB，另需存档和缓存空间。<br>About 237 MiB to download and 343 MiB extracted, plus space for saves and cache. |
+| 空间 / Storage | 下载约 268 MiB，解压后约 389 MiB，另需存档和缓存空间。<br>About 268 MiB to download and 389 MiB extracted, plus space for saves and cache. |
 | 连接 / Connectivity | 运行环境就绪后无需账号，可离线游玩。<br>Once WebView2 is installed, you can drive offline without an account. |
 
 横幅地图上的橙色方块是起终点，八个绿色圆点把一圈分成九段。
@@ -55,10 +59,12 @@ On the map above, the orange square marks the start/finish line. Eight green tim
 | **#3** | Mercedes-AMG GT3 | 6.2 L V8 |
 | **#911** | Porsche 911 GT3 R | 4.2 L 水平对置六缸 / Flat-six |
 | **#1** | [BMW M4 GT3 EVO](docs/screenshots.md) | 3.0 L 双涡轮增压直列六缸 / Twin-turbo inline-six |
+| **#88** | Aston Martin Vantage GT3 · 草上飞 / Grass Wonder | 4.0 L 双涡轮增压 V8 / Twin-turbo V8 |
+| **#111** | Audi R8 LMS GT3 Evo II · 美浦波旁 / Mihono Bourbon | 5.2 L 自然吸气 V10 / Naturally aspirated V10 |
 
-三辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。
+初始可选三辆车。五辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。
 
-Each car has its own gearing, shift points and engine sound. Press **V** to switch to the cockpit and try shifting by ear.
+Three cars are available at first launch. Each car has its own gearing, shift points and engine sound. Press **V** to switch to the cockpit and try shifting by ear.
 
 ## 跑出第一个有效圈 · Set a valid lap
 
@@ -92,9 +98,17 @@ If all four wheels touch grass or gravel at once, or you use rewind or recovery,
 2. **导入**　让朋友在同一页面粘贴并点击「导入圈速码」。展开成绩条，可以逐段查看用时。<br>**Import** · Your friend can paste the code on the same screen and choose **Import lap code**. Expand the result to see all nine sector times.
 3. **挑战**　把导入的圈设为「HUD 比较圈」，再跑一圈。紫色表示刷新比较范围内的最快分段，绿色表示快于或追平比较圈，黄色表示慢于比较圈。<br>**Race** · Select the imported lap as the **HUD reference** and drive again. Purple marks a new sector best in the comparison set. Green means you matched or beat the reference, and yellow means you were slower.
 
-支持导入 v0.57 圈速码。新码请用 v0.67 交换，包含物理模式、车号、昼夜、圈的状态、总用时和九段成绩，不包含账号信息。导入成绩仅供比较，不计入个人最佳，游戏也不验证成绩真实性。
+**座舱 Delta** 显示从起点到最近计时点的累计差值，领先或持平为绿，落后为黄。比如前两段合计落后 0.300 秒，第三段追回 0.211 秒，过线后仍显示黄色 **+0.089**。左上角继续显示单段表现。
 
-Import v0.57 lap codes or use v0.67 to exchange new codes. Codes carry the physics mode, car number, session, lap status, total time and nine splits. They contain no account information. Imported times are unverified and never count as personal bests.
+**与最佳差** 取同物理模式、同时段下所有车辆中你自己的最快有效圈。时段未知的记录单独比较，导入圈和练习圈不参与基准计算。
+
+支持导入 v0.57 圈速码。新码请用 v0.68 交换，包含物理模式、车号、昼夜、圈的状态、总用时和九段成绩，不包含账号信息。导入成绩仅供比较，不计入个人最佳，游戏也不验证成绩真实性。
+
+**Cockpit delta** holds the cumulative gap at the last timing line. If you were 0.300 s behind and gained 0.211 s in sector three, the dash stays yellow at **+0.089**. It turns green when level or ahead. The HUD still reports individual sectors.
+
+**Gap to best** uses your fastest valid lap across all cars in the same mode and time of day. Untagged laps form their own group. Imports and practice laps never set the benchmark.
+
+Import v0.57 lap codes or use v0.68 to exchange new codes. Codes carry the physics mode, car number, session, lap status, total time and nine splits. They contain no account information. Imported times are unverified and never count as personal bests.
 
 若桌面启动失败或黑屏，可双击「用浏览器启动.cmd」，也可以用 Chrome 打开 `game/index.html`。浏览器和桌面版分别存档。<br>If the launcher fails or the window stays blank, open `game/index.html` in Chrome. Browser and desktop profiles are separate.
 

@@ -3,7 +3,8 @@ const CARS=[
  {no:'911',make:'Porsche',model:'911 GT3 R',team:'Manthey · Grello',driver:'Kévin Estre · Ayhancan Güven · Thomas Preining',engine:'4.2 L · 水平对置六缸',color:0xe7ed25,accent:0x398534,trim:0x192f27,mass:1355,front:.43,wb:2.507,frontRoll:.48,yawResponse:1.085,releaseDamping:3.35,halfWidth:.975,halfLength:2.32,yawFactor:.228,torque:495,red:9250,final:3.95,ratios:[2.7318,1.9815,1.5808,1.314,1.143,1.006],upshiftKph:[103,140,175,211,244],cd:1.045,down:1.98,mu:1.67,cyl:6},
  {no:'1',make:'BMW',model:'M4 GT3 EVO',team:'ROWE Racing',driver:'Augusto Farfus · Raffaele Marciello · Kelvin van der Linde · Jordan Pepper',engine:'3.0 L · 双涡轮直六',color:0xf3e9dc,accent:0xd5243b,trim:0x32363d,mass:1360,front:.51,wb:2.92,frontRoll:.51,halfWidth:1.00,halfLength:2.46,yawFactor:.219,torque:659,red:7150,final:3.52,ratios:[2.4653,1.7686,1.4027,1.16,1.005,.889],upshiftKph:[99,138,174,210,243],cd:1.010,down:1.98,mu:1.673,cyl:6},
  // R4 body envelope excluding mirrors. Power, mass, gearing and balance are gameplay estimates.
- {no:'88',make:'Aston Martin',model:'Vantage GT3',team:'草上飞 · Grass Wonder',driver:'',engine:'4.0 L · 双涡轮 V8',color:0x172653,accent:0xa04531,trim:0xe7bb6d,mass:1350,front:.5,wb:2.705,halfTrack:[.853,.845],halfWidth:1.002,halfLength:2.287,yawFactor:.218,torque:640,red:7300,final:3.64,ratios:[2.425,1.764,1.395,1.153,.986,.875],upshiftKph:[99,137,173,210,246],cd:1.015,down:1.965,mu:1.665,cyl:8}
+ {no:'88',make:'Aston Martin',model:'Vantage GT3',team:'草上飞 · Grass Wonder',driver:'',engine:'4.0 L · 双涡轮 V8',color:0x172653,accent:0xa04531,trim:0xe7bb6d,mass:1350,front:.5,wb:2.705,halfTrack:[.853,.845],halfWidth:1.002,halfLength:2.287,yawFactor:.218,torque:640,red:7300,final:3.64,ratios:[2.425,1.764,1.395,1.153,.986,.875],upshiftKph:[99,137,173,210,246],cd:1.015,down:1.965,mu:1.665,cyl:8},
+ {no:'111',make:'Audi',model:'R8 LMS GT3 Evo II',team:'美浦波旁 · Mihono Bourbon',driver:'',engine:'5.2 L · V10',color:0xb84365,accent:0x54bfc7,trim:0xf5ede6,mass:1350,front:.455,wb:2.7,halfTrack:[.825,.815],frontRoll:.485,yawResponse:1.035,releaseDamping:3.23,halfWidth:.999,halfLength:2.325,yawFactor:.213,torque:535,red:8650,final:4.1,ratios:[2.58,1.885,1.493,1.236,1.066,.944],upshiftKph:[101,138,174,210,244],cd:1.023,down:1.97,mu:1.668,cyl:10}
 ];
 // Gameplay estimates, not official homologation or telemetry. Torque fractions
 // at 0, 20, 40, 60, 80 and 100 percent of redline. LSD preload is tyre force.
@@ -12,6 +13,7 @@ const Chassis={
  // Retain the rear-biased chassis and quick response. Limit sustained high-rpm output.
  '911':{curve:[.46,.61,.77,.895,.96,.844],response:16.4,drag:18,shift:.075,cf:14.9,cr:16.3,fall:.153,relax:.51,inertia:2.08,preload:160,diff:98,lock:.155,coast:.08,cg:.279,aero:.418,spring:111,damper:3.42,rack:1.04,grip:1.058,yawRoom:.013},
  '1':{curve:[.5,.67,.982,1,.968,.798],response:15,drag:14,shift:.078,cf:13.75,cr:16.1,fall:.136,relax:.73,inertia:2.5,preload:270,diff:151,lock:.22,coast:.155,cg:.319,aero:.466,spring:99,damper:3.56,rack:.982,grip:1.048,yawRoom:.022},
+ '111':{curve:[.445,.61,.785,.926,.994,.835],response:16,drag:17.5,shift:.074,cf:14.45,cr:16.35,fall:.148,relax:.54,inertia:2.17,preload:175,diff:105,lock:.164,coast:.093,cg:.289,aero:.443,spring:107,damper:3.43,rack:1.025,grip:1.044,yawRoom:.028},
  '88':{curve:[.45,.6,.88,1,.981,.80],response:10,drag:16,shift:.076,cf:14.3,cr:15.7,fall:.157,relax:.57,inertia:2.29,preload:194,diff:115,lock:.172,coast:.112,cg:.295,aero:.461,spring:108,damper:3.3,rack:1.01,grip:1.039,yawRoom:.044}
 };
 const DT=1/120;
@@ -540,6 +542,7 @@ const Setup64=(()=>{
    '3':  [[100,110],[20,40],[-2.3,-1.9],[-.09,.08],[46,42],[43,46]],
    '911':[[105,135],[25,30],[-2.8,-2.5],[-.06,.13],[44,46],[40,47]],
    '1':  [[110,105],[25,35],[-2.7,-2.4],[-.07,.11],[42,46],[45,46]],
+   '111': [[105,120],[25,35],[-3.1,-2.7],[-.07,.14],[41,43],[41,45]],
    '88': [[110,115],[25,35],[-3.0,-2.6],[-.06,.14],[39,43],[42,45]]
  };
  function nominal(c){
@@ -731,7 +734,7 @@ function suspension64(a,c,cfg,set,path,p,dt,speed,he,frontArm,rearArm,dynamic,fl
 
 // Compiled by tools/physics/build65.cjs. @share blocks reuse the stable
 // gearbox, lap timing, collision, pedal and assistance code from v0.57.
-const arcRoom65={'3':[.041,.049],'911':[.039,.047],'1':[.044,.052],'88':[.038,.041]};
+const arcRoom65={'3':[.041,.049],'911':[.039,.047],'1':[.044,.052],'88':[.038,.041],'111':[.039,.043]};
 function drive64(a,c,input,dt=DT,set=defaults64[c.no]){
  const path=onPitPath(a)?Course.pit:Course.road,p=path.at(a.s), speed=Math.hypot(a.u,a.v),he=angle(a.yaw-p.yaw);
  const cfg=Chassis[c.no];
@@ -1110,6 +1113,7 @@ const ProSetups=(()=>{
    '3':{bar:[15,45],gap:[49,38],toe:[-.09,.04]},
    '911':{rate:[115,140],bar:[25,20],gap:[36,38],slow:[135,120],fast:[70,80],rebound:[125,120],fastRebound:[90,110]},
    '1':{bar:[20,40],gap:[47,41],toe:[-.10,.08],fast:[65,75]},
+   '111':{bar:[20,35],gap:[42,42],toe:[-.08,.12],fast:[65,70]},
    '88':{bar:[20,40],gap:[43,39],toe:[-.08,.11],fast:[65,75]}
  };
  function presets(c){
@@ -1129,7 +1133,7 @@ const ProSetups=(()=>{
 const ServiceRoute=(()=>{
  const cruise=59/3.6, stopD=6.45;
  // Bay 9 carries #3. Other assignments use nearby garage aprons.
- const bays={'3':[9,573.0],'911':[19,645.0],'1':[26,695.4],'88':[30,724.2]};
+ const bays={'3':[9,573.0],'911':[19,645.0],'1':[26,695.4],'88':[30,724.2],'111':[23,673.8]};
  const ease=x=>{x=clamp(x,0,1);return x*x*x*(10+x*(6*x-15))};
  function begin(a,c){
    if(!a.inPit||!Course.pitLimited(a.s))return null;

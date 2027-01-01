@@ -2,6 +2,48 @@
 
 [首页 / Home](README.md) · [下载 / Download](https://github.com/ShiroSiRKo/Ringko/releases/latest) · [全部版本 / All releases](https://github.com/ShiroSiRKo/Ringko/releases)
 
+## v0.68
+
+### 从 v0.67 升级
+
+- **新增 `#111` 美浦波旁 · Audi R8 LMS GT3 Evo II**　R6W 涂装采用粉、蓝、银配色和白色轮毂。5.2 L 自然吸气 V10 的进气声随转速爬升，松油、降挡补油和重新开油各有变化。升挡冲击声调低了，换挡前后的引擎声更连贯。
+- **重制 `#88` 草上飞 · Aston Martin Vantage GT3**　保留 R4 涂装，为 4.0 L 双涡轮 V8 重新制作声浪。中低转能听到更清晰的排气脉动，出弯加速与收油滑行有不同的音色。按 **V** 切换座舱和后追，比较两辆车在车内外的声音。
+- **五辆车的座舱 Delta**　每过一个计时点，仪表更新从起点到这里的累计差值，保留三位小数，直到下一个计时点。领先或持平为绿色，落后为黄色。左上角仍比较单段，用更新后的绿色标出快段，紫色只用于分段最佳。
+- **跨车比较**　「与最佳差」以相同物理模式、相同时段下自己所有车辆的最快有效圈为基准。经典与 PRO、白天与黑夜分别计算，未标注时段的旧记录单列。练习圈和导入圈不会成为基准。手选 HUD 比较圈仍可跨模式。
+
+### 从 v0.57 直接升级
+
+- **车库与声浪**　车库共五辆 GT3，初始可选三辆。新增美浦波旁 `#111` Audi R8 LMS GT3 Evo II，草上飞 `#88` Aston Martin Vantage GT3 的声音也已重制。自然吸气 V10 和双涡轮 V8 分别采入实车录音，座舱和后追各有独立的混音。
+- **经典与 PRO**　经典保留原有操控和圈速。PRO 加入四轮独立悬挂响应、胎压、温度与磨耗。左下角轮胎图显示轮胎状态，速度表上方四个方框显示电控介入程度。两种模式分开记录个人最佳。
+- **每辆车单独调校**　在 PRO 大厅按 **F4**，从「灵活」或「贴地」开始，调整胎压、悬挂、外倾角和束角，选择冷胎或正常胎温起步。可新建、另存、改名和分享调校，导入同车型的调校码会生成新方案。
+- **夜赛与进站**　大厅可选黑夜，前灯自动亮起，维修区和观众区有独立照明，夜间路温更低。过 60 km/h 限速线后游戏接管车辆，进站动画中即可确认设置。出站换上冷胎，越过出口限速线后交还控制。
+- **圈速和仪表**　两种模式共用圈速列表，可以互选 HUD 比较圈和分段比较范围。「与最佳差」在同一物理模式和时段内跨车比较。座舱显示截至最近计时点的累计差，绿快黄慢，左上角单独比较每一段。
+- **操控与设置**　手柄按键、扳机和摇杆均可重新分配。设置可按页或全部恢复默认，保留车辆调校和历史成绩。删除圈速和自建调校前会先确认。
+
+### 安装与存档
+
+退出旧版，把 `Ringko-v0.68-Windows-x64.zip` 完整解压到新文件夹，运行 `Ringko.exe`。两个版本都可直接升级，无需补装中间版本。桌面版沿用原存档，浏览器版另存。旧的 v0.57 圈速码仍可导入，分享新码建议双方都用 v0.68。
+
+### From v0.67
+
+- **New `#111` Mihono Bourbon Audi R8 LMS GT3 Evo II.** The pink, blue and silver R6W livery pairs with white wheels. Listen for the rising intake note of the naturally aspirated 5.2 L V10, the blip on downshifts and the quieter upshift.
+- **Rebuilt `#88` Grass Wonder Aston Martin Vantage GT3 audio.** The 4.0 L twin-turbo V8 has a more distinct low and mid-range exhaust pulse, with different textures on power and overrun. Press **V** to compare cockpit and chase mixes.
+- **Cockpit delta on all five cars.** Each timing line updates the cumulative gap from the start to three decimal places. It holds until the next line. Green means level or ahead, yellow means behind. The upper-left HUD still shows individual sectors, including purple for sector bests.
+- **Gap to best across cars.** Your fastest valid local lap sets the benchmark for each physics mode and time of day. Untagged laps form a separate group. Practice laps and imports never set the benchmark. You can still choose a HUD reference across modes.
+
+### Directly from v0.57
+
+- **Five GT3 cars, three available at first launch.** Meet the new `#111` Mihono Bourbon Audi R8 LMS GT3 Evo II and hear the revised `#88` Grass Wonder Aston Martin Vantage GT3. Both the V10 and the twin-turbo V8 use real recordings with distinct cockpit and chase mixes.
+- **Classic and PRO.** Keep your existing handling and laps in Classic. PRO adds individual wheel response, tyre pressures, temperature and wear. The tyre display shows condition and the four assist boxes show intervention. Personal bests stay separate.
+- **Setups.** Press **F4** in the PRO garage to tune pressures, suspension, camber, toe and starting tyre temperature. Save and share setups by car. Importing a matching code creates a new setup.
+- **Night and pit service.** Drive with headlights, lit spectator areas and cooler track temperatures. Automatic control starts at the 60 km/h line. Confirm settings on the way to your stall, then take over on cold tyres at the exit line.
+- **Timing.** Pick references across modes from the shared lap list. Gap to best compares cars within the same physics and time of day. The cockpit holds the cumulative split, while the HUD compares individual sectors.
+- **Controls.** Remap gamepad buttons, triggers and sticks. Reset a page or all settings while keeping setups and laps. Deleting a lap or custom setup requires confirmation.
+
+### Installation and saves
+
+Close the old version, extract the entire `Ringko-v0.68-Windows-x64.zip` to a fresh folder and run `Ringko.exe`. Both upgrades are direct. The Windows launcher reuses your save. Browser saves are separate. You can import v0.57 lap codes. Use v0.68 on both sides when exchanging new ones.
+
 ## v0.67
 
 ### 从 v0.57 升级

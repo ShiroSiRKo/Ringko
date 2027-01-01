@@ -147,7 +147,7 @@ class RingkoVisualFX {
  }
  attachCar(car,index){
   this.clear();this.car=car;this.carIndex=index;this.lastAudioBackfire=0;this.flames=[];this.brakes=[];this.flameMap?.dispose();this.flameMap=this.makeFlameTexture();
-  const rear=CARS[index].no==='88'?[[-.91,.185,-.675],[.91,.185,-.675]]:index===0?[[.99,.34,.43]]:index===1?[[-.43,.24,2.22],[.43,.24,2.22]]:[[-.48,.24,2.28],[.48,.24,2.28]];
+  const rear=CARS[index].no==='111'?[[-.277,.53,2.04],[.277,.53,2.04]]:CARS[index].no==='88'?[[-.91,.185,-.675],[.91,.185,-.675]]:index===0?[[.99,.34,.43]]:index===1?[[-.43,.24,2.22],[.43,.24,2.22]]:[[-.48,.24,2.28],[.48,.24,2.28]];
   for(const [x,y,z] of rear){
    const material=new THREE.MeshBasicMaterial({map:this.flameMap,color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.40,.17),material);mesh.position.set(x,y,z);
