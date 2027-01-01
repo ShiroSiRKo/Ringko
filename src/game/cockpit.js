@@ -27,18 +27,20 @@ function facePatch(model,name,idx){
 }
 
 function fitCockpit(g,carIndex){
- const T=THREE,c=CARS[carIndex],porsche=carIndex===1,bmw=carIndex===2,vantage=c.no==='88';
+ const T=THREE,c=CARS[carIndex],porsche=carIndex===1,bmw=carIndex===2,vantage=c.no==='88',audi=c.no==='111';
  const instruments=[
    [[-.39892,.76491,-.07093],[.01232,.06824,.99759],[.117,.088]],
    [[-.29843,.77183,-.53032],[-.00033,.05409,.99854],[.242,.091]],
    [[-.31239,.8208,-.24888],[0,.13877,.99032],[.164,.101]],
-   [[-.3668,.7792,-.1691],[0,.1517,.9884],[.134,.0763]]
+   [[-.3668,.7792,-.1691],[0,.1517,.9884],[.134,.0763]],
+   [[-.325,.698,-.713],[0,.158,.987],[.125,.093]]
  ][carIndex];
  const monitor=[
    [[-.11362,.8037,.02746],[-.27328,.18574,.94383],[.154,.093]],
    [[.06918,.83632,-.47944],[-.40661,-.000065,.9136],[.085,.0208],-.04855],
    [[-.0543,.84593,-.28763],[-.14046,.17153,.97511],[.17,.094]],
-   [[-.1203,.7756,-.2100],[-.307,.149,.94],[.151,.092]]
+   [[-.1203,.7756,-.2100],[-.307,.149,.94],[.151,.092]],
+   [[.0133,.7672,-.7855],[-.4215,.027,.9064],[.088,.0276]]
  ][carIndex];
  function mount([at,n,[w,h],roll=0],material,scale=1,y=0,z=.001){
    const normal=new T.Vector3(...n).normalize(),up=new T.Vector3(0,1,0).projectOnPlane(normal).normalize();
@@ -72,7 +74,7 @@ function fitCockpit(g,carIndex){
    const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.39,roughness:.48,side:T.DoubleSide});
    const trim=mount(layout,mat,1,0,0);trim.geometry.dispose();trim.geometry=geo;surrounds.push(trim);
  }
- surround(instruments);if(!porsche)surround(monitor);
+ surround(instruments);if(!porsche&&!audi)surround(monitor);
  function lcd(layout,width){
    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=Math.round(width*layout[2][1]/layout[2][0]);
    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
@@ -127,19 +129,19 @@ function fitCockpit(g,carIndex){
     }`});
     mat.userData.unique=true;return mat;
  }
- if(!porsche){
+ if(!porsche&&!audi){
    const feed=mount(monitor,cameraGlass([.5,.50,-monitor[2][0]/monitor[2][1]/.78/lens.aspect,1],.92),.78,.107,.0017);
    video.push(feed);
  }
  raceCar.updateMatrixWorld(true);
- const mirrors=[[['Object_238',31,0],['Object_238',103,-1]],(raceCar.getObjectByName('Shell_Mirror')?[['Shell_Mirror',35,-1],['Shell_Mirror',95,0],['Shell_Mirror',132,-2]]:[['Body_2_0',5813,-1]]),[['BMWMAT_Details_MAT1',15146,-1],['BMWMAT_Details_MAT1',8110,0]],[['Object_200',7,-1],['Object_205',7,1],['Object_72',18,-2]]][carIndex];
+ const mirrors=[[['Object_238',31,0],['Object_238',103,-1]],(raceCar.getObjectByName('Shell_Mirror')?[['Shell_Mirror',35,-1],['Shell_Mirror',95,0],['Shell_Mirror',132,-2]]:[['Body_2_0',5813,-1]]),[['BMWMAT_Details_MAT1',15146,-1],['BMWMAT_Details_MAT1',8110,0]],[['Object_200',7,-1],['Object_205',7,1],['Object_72',18,-2]],[['MIRROR_L',0,-1],['MIRROR_R',0,1],['audi_r8_lms_evo_ii_exterior_endurance_SUB12',0,-2]]][carIndex];
  for(const [name,idx,side] of mirrors){
    const f=facePatch(raceCar,name,idx),pos=[],uv=[];
    for(const p of f.vertices){
      pos.push(...p.toArray());const v=p.clone().sub(f.at);uv.push(.5+v.dot(f.right)/f.size.x,.5+v.dot(f.up)/f.size.y);
    }
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-   const crop=side===-2?[.5,.50,-1,lens.aspect*f.size.y/f.size.x]:porsche||vantage?[side===-1?.755:.245,.5,-.46,.46*lens.aspect*f.size.y/f.size.x]:side===-1?[.785,.47,-.424,.58]:[.5,.516,-.765,.46];
+   const crop=side===-2?[.5,.50,-1,lens.aspect*f.size.y/f.size.x]:porsche||vantage||audi?[side===-1?.755:.245,.5,-.46,.46*lens.aspect*f.size.y/f.size.x]:side===-1?[.785,.47,-.424,.58]:[.5,.516,-.765,.46];
    const lensMesh=new T.Mesh(geo,cameraGlass(crop,.68));
    lensMesh.position.copy(f.normal).multiplyScalar(.00065);g.add(lensMesh);video.push(lensMesh);
  }
@@ -166,20 +168,9 @@ function fitCockpit(g,carIndex){
    }
  };
  const lapText=t=>{if(!Number.isFinite(t)||t<=0)return '0:00.000';const ms=Math.round(t*1000);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
- const deltaText=d=>d==null?'—':(d<0?'−':'+')+Math.abs(d).toFixed(3);
- const liveDelta=car=>{
-   const ref=comparisonLap();if(!ref||!car.lap||car.inPit)return null;
-   const splits=Array.isArray(ref.splits)?ref.splits:[],gates=Course.sectorEnds;
-   const distance=(car.s-Course.finish+Course.L)%Course.L;
-   let previousS=0,previousT=0;
-   for(let i=0;i<gates.length;i++){
-     const nextS=gates[i],nextT=splits[i];if(!Number.isFinite(nextT))break;
-     if(distance<=nextS)return car.clock-(previousT+(nextT-previousT)*clamp((distance-previousS)/Math.max(1,nextS-previousS),0,1));
-     previousS=nextS;previousT=nextT;
-   }
-   if(Number.isFinite(ref.time))return car.clock-(previousT+(ref.time-previousT)*clamp((distance-previousS)/Math.max(1,Course.L-previousS),0,1));
-   return null;
- };
+ const palette=getComputedStyle(document.documentElement);
+ const ink=name=>palette.getPropertyValue('--'+name).trim();
+ const sectorInk={g:ink('green'),y:ink('yellow')};
  const white='#f0f5f6',black='#04080c',cyan='#74cfe9',green='#83ef9f',amber='#ffcd65';
  // Bake small lens sprites once. No per-LED blur or gradient work while driving.
  const lamps=new Map();
@@ -243,6 +234,7 @@ function fitCockpit(g,carIndex){
    main.commit();
  }
  function auxiliary(a,delta,ref){
+   const deltaColor=delta?sectorInk[delta.cls]:white;
    const {label,rect}=nav,clock=a.lap?lapText(a.clock):a.inPit?(Course.pitLimited(a.s)?'PIT 60':a.s<Course.pitSpeedStart?'PIT IN':'EXIT'):a.armed?'START':'OUT LAP';
    const state=a.inPit?'PIT':a.invalid||a.rewound?'INV':a.lap?'L'+String(a.lap).padStart(2,'0'):a.armed?'RDY':'OUT';
    const tint=a.inPit||a.invalid||a.rewound?amber:green;
@@ -253,17 +245,20 @@ function fitCockpit(g,carIndex){
      status.rect(0,0,1,1,'#0c151d');
      status.rect(.02,.04,.96,.43,tint);
      status.label(state,.5,.27,.39,.87,black);
-     status.label(delta==null?'Δ —':deltaText(delta),.5,.75,.34,.92,delta==null?white:delta<=0?green:amber);
+     status.label(delta?.text??'Δ —',.5,.75,.34,.92,deltaColor);
      status.commit();
+   }else if(audi){
+     rect(0,0,1,1,'#0c1a20');label(delta?state+'  S'+(a.gates||Course.gates.length):state,.226,.237,.276,.386,tint);label(delta?.text??'Δ —',.707,.237,.323,.51,deltaColor);
+     label(a.lap?clock.slice(0,-2):'–:––.–',.5,.67,.42,.94,'#eff9f5');
    }else if(rearVideo){
      rect(0,.778,1,.012,'#526272');rect(.009,.805,.149,.176,tint);
      label(state,.084,.90,.125,.136,black);label(clock,.394,.903,.174,.445);
-     label(delta==null?(a.lap?'Δ  —':'CAM'):deltaText(delta),.812,.9,.155,.335,delta==null?'#87969f':delta<=0?green:amber);
+     label(delta?.text??(a.lap?'Δ  —':'CAM'),.812,.9,.155,.335,delta?deltaColor:'#87969f');
    }else{
      rect(.03,.048,.94,.158,'#253442');label(state,.14,.134,.123,.18,tint);label('LAP TIME',.72,.134,.117,.44);
      label(clock,.5,.424,.36,.92,white);rect(.03,.595,.94,.012,'#56666e');
      label(compareLapId==='auto'?'BEST':'REF',.164,.708,.123,.24,cyan);label(ref?lapText(ref.time):'—',.667,.708,.168,.606);
-     label('DELTA',.164,.896,.123,.24,cyan);label(deltaText(delta),.667,.896,.177,.606,delta==null?white:delta<=0?green:amber);
+     label('DELTA',.164,.896,.123,.24,cyan);label(delta?.text??'—',.667,.896,.177,.606,deltaColor);
    }
    nav.commit();
    if(timer&&vantage){
@@ -279,14 +274,14 @@ function fitCockpit(g,carIndex){
    const speed=Math.round(Math.hypot(a.u,a.v)*3.6),rpm=Math.round(a.rpm/10)*10,gear=a.gear<0?'R':a.gear||'N';
    for(const trim of surrounds)trim.visible=gfxSettings.cabinDetail>0;
    const k=[gfxSettings.cabinDetail,gear,a.lap,a.inPit,a.tcCut>.07,Math.max(a.absF,a.absR)>.08,assist.tc,assist.abs,assist.bias,a.rpm>c.red*.965].join();
-   const now=performance.now(),ref=comparisonLap();
-   const nk=[rearVideo,a.lap,a.inPit,a.inPit&&Course.pitLimited(a.s),a.armed,a.invalid,a.rewound,ref?.time,compareLapId].join();
+   const now=performance.now(),ref=comparisonLap(),delta=cockpitSector68(a,ref);
+   const nk=[rearVideo,a.lap,a.inPit,a.inPit&&Course.pitLimited(a.s),a.armed,a.invalid,a.rewound,ref?.time,compareLapId,a.gates,delta?.text,delta?.cls].join();
    if(k===mainKey&&nk===navKey&&now<nextTick&&Math.abs(a.clock-lastClock)<.075)return;
    nextTick=now+[66,42,28][gfxSettings.cabinDetail];
    if(k!==mainKey||rpm!==lastRPM||speed!==lastSpeed||Math.abs((a.gas||0)-(main.lastGas||0))>.04||Math.abs((a.brake||0)-(main.lastBrake||0))>.04){main.lastGas=a.gas;main.lastBrake=a.brake;dash(a,rpm,speed,gear);lastSpeed=speed;lastRPM=rpm;mainKey=k}
    if(nk!==navKey||a.clock!==lastClock){
      if(nk!==navKey){for(const o of video)o.visible=rearVideo;due=0}
-     auxiliary(a,liveDelta(a),ref);navKey=nk;lastClock=a.clock;
+     auxiliary(a,delta,ref);navKey=nk;lastClock=a.clock;
    }
  };
 }

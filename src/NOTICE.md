@@ -7,3 +7,7 @@
 - Windows 启动器使用 WebView2 SDK；此仓不含 SDK 二进制。
 
 车型、赛道与赛事名称供辨识，不表示有关方认可或赞助。
+
+公开节选不包含车辆奖励判定、立绘、引擎声库或玩家存档。
+
+Vehicle award conditions, illustrations, engine banks and player saves are omitted from this source selection.

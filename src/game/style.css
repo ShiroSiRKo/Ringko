@@ -1,6 +1,6 @@
 :root{
  --ink:#0B0D0C;--carbon:#141816;--forest:#12281B;--moss:#3F6B3A;--hell:#A6DC3A;--bone:#ECE6DA;--chalk:#F4F0E8;--ash:#8E918C;--ash2:#6B6E6A;
- --kerb:#E2432E;--dust:#C9A063;--purple:#B070FF;--green:#3FD17A;--yellow:#F0C12E;--grey:#4A5055;
+ --kerb:#E2432E;--dust:#C9A063;--purple:#B070FF;--green:#10F310;--yellow:#F0C12E;--grey:#4A5055;
  --f:"Bahnschrift","DIN Alternate","Segoe UI","Microsoft YaHei UI",sans-serif;--ui:1;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -598,3 +598,18 @@ body b.lapPro::before{
 #prompt67 .padChoices button:nth-child(n+17){color:#c5cbbd;font-size:13px}
 #prompt67 .padChoices button:is(:hover,[aria-pressed=true]){color:var(--hell);border-color:var(--hell);background:#a6dc3a12}
 #prompt67 #padClear{margin-right:auto}
+
+/* Same grid and dimensions as #88. Use the portrait's original transparent canvas. */
+#mb111Reward{position:fixed;inset:0;margin:auto;color:#f1f3ff;padding:0;width:min(560px,calc(100vw - 36px));max-height:calc(100vh - 36px);background:radial-gradient(ellipse at 77% 33%,#294664 0,transparent 56%),radial-gradient(ellipse at 92% 84%,#44234c,transparent 50%),#111728;border:1px solid #879ab5;border-top:3px solid #ff5eff;box-shadow:0 20px 80px #000b;overflow:auto}
+#mb111Reward::backdrop{background:#040810c9;backdrop-filter:blur(5px)}
+#mb111Reward h2{color:#f1f3ff;letter-spacing:.04em;text-wrap:balance}
+#mb111Reward p{color:#6fe3ff}
+.mb111-portrait{display:flex;align-items:center;justify-content:center;height:min(52vh,330px);min-height:90px}
+#mb111Art{height:100%;width:100%;object-fit:contain;transform-origin:50% 100%;transform:translate(-3%,1%) scale(1.14);filter:drop-shadow(0 7px 9px #080b183d)}
+#mb111Confirm{justify-content:center;grid-column:1/-1;justify-self:center;min-width:130px;min-height:44px;background:#ff78f4;color:#1b1328;border-color:#ff9df9}
+#mb111Confirm:hover{background:#ff9ff9}
+#mb111Confirm:focus-visible{outline:2px solid #80eaff;outline-offset:4px}
+#choices .car[data-no="111"] .no{text-shadow:0 1px 3px #671245b0}
+@media(max-width:470px){#mb111Reward h2{font-size:clamp(18px,5.5vw,24px);letter-spacing:0}}
+.side:has(.car:nth-child(5)) .car{padding-block:0;min-height:46px;height:clamp(46px,calc(100vh / var(--ui) * .064),54px)}
+.side:has(.car:nth-child(5)) .go{margin-top:8px}
