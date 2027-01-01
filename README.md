@@ -62,9 +62,9 @@ On the map above, the orange square marks the start/finish line. Eight green tim
 | **#88** | Aston Martin Vantage GT3 · 草上飞 / Grass Wonder | 4.0 L 双涡轮增压 V8 / Twin-turbo V8 |
 | **#111** | Audi R8 LMS GT3 Evo II · 美浦波旁 / Mihono Bourbon | 5.2 L 自然吸气 V10 / Naturally aspirated V10 |
 
-初始可选三辆车。五辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。
+初始可选三辆车，剩余两辆需要满足特定条件才能解锁。五辆车各有自己的齿比、换挡时机和发动机声浪。按 **V** 切入驾驶舱，试着听转速换挡。
 
-Three cars are available at first launch. Each car has its own gearing, shift points and engine sound. Press **V** to switch to the cockpit and try shifting by ear.
+Three cars are available at first launch, the remaining two vehicles require meeting specific conditions to unlock. Each car has its own gearing, shift points and engine sound. Press **V** to switch to the cockpit and try shifting by ear.
 
 ## 跑出第一个有效圈 · Set a valid lap
 

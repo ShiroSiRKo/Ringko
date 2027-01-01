@@ -48,7 +48,7 @@ The v0.68 download is about 268 MiB. Extracted files use about 389 MiB, plus spa
 | **#88** | Aston Martin Vantage GT3 · Grass Wonder | 4.0 L Twin-turbo V8 |
 | **#111** | Audi R8 LMS GT3 Evo II · Mihono Bourbon | 5.2 L Naturally aspirated V10 |
 
-Three cars are available at first launch. Each car has its own gearing, shift points and engine sound.
+Three cars are available at first launch, the remaining two vehicles require meeting specific conditions to unlock. Each car has its own gearing, shift points and engine sound.
 
 ## Controls
 
